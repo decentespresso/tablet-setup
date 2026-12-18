@@ -6404,10 +6404,27 @@ if (!navigator.usb) {
   $("unsupported").hidden = false;
   $("start").disabled = true;
 }
+var wifiSaved = () => {
+  $("wifisaved").textContent = $("ssid").value.trim() ? "Saved in this browser" : "Kept in this browser only";
+};
 for (const id of ["ssid", "pass"]) {
   $(id).value = localStorage.getItem("wifi-" + id) || "";
-  $(id).onchange = () => localStorage.setItem("wifi-" + id, $(id).value);
+  $(id).oninput = () => {
+    localStorage.setItem("wifi-" + id, $(id).value);
+    wifiSaved();
+  };
 }
+wifiSaved();
+var wifiTitle = () => {
+  const n = $("ssid").value.trim();
+  $("wifititle").textContent = n ? `Wi-Fi for the tablet: ${n} (saved in this browser)` : "Wi-Fi for the tablet";
+};
+$("wifi").open = !$("ssid").value.trim() || !$("pass").value;
+wifiTitle();
+$("ssid").addEventListener("input", wifiTitle);
+$("showpass").onchange = () => {
+  $("pass").type = $("showpass").checked ? "text" : "password";
+};
 for (const id of ["osupdate", "forget"]) {
   const v = localStorage.getItem("opt-" + id);
   if (v !== null) $(id).checked = v === "1";
@@ -6454,6 +6471,19 @@ var running = false;
 var openTablet = null;
 $("start").onclick = async () => {
   if (running) return;
+  if (!$("ssid").value.trim() && !LOCAL) {
+    $("start").disabled = true;
+    const k = await choose(
+      "No Wi-Fi is filled in. Without it the tablet can't get Samsung's software updates.",
+      [["go", "Set it up without Wi-Fi"], ["back", "Go back and fill in Wi-Fi"]]
+    );
+    $("start").disabled = false;
+    if (k === "back") {
+      $("wifi").open = true;
+      $("ssid").focus();
+      return;
+    }
+  }
   running = true;
   $("start").disabled = true;
   warnings.length = 0;

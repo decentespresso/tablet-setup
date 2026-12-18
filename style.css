@@ -18,3 +18,4 @@ label input:not([type=checkbox]), select { font: inherit; padding: .35rem .5rem;
 .done { color: #1e7e34; }
 #choice { background: #fff; border: 2px solid #222; border-radius: 8px; padding: .8rem 1rem; margin: 1rem 0; }
 #choice p { margin-top: 0; font-weight: 600; }
+#wifi summary { font-weight: 600; }

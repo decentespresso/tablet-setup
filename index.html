@@ -34,12 +34,17 @@
     </ul>
   </details>
 
-  <details id="opts">
-    <summary>Wi-Fi and options</summary>
-    <p class="note">The tablet needs Wi-Fi for Samsung's software updates. The name may end in <code>*</code> to try
-      every network that starts with it. Saved in this browser only: the page sends it nowhere but the tablet.</p>
+  <details id="wifi">
+    <summary id="wifititle">Wi-Fi for the tablet</summary>
+    <p class="note">The tablet needs Wi-Fi for Samsung's software updates. End the name with <code>*</code> to try every
+      network that starts with it. <span id="wifisaved">Saved in this browser only</span>: the page sends it nowhere but the tablet.</p>
     <label>Wi-Fi name <input id="ssid" autocomplete="off" placeholder="e.g. MyNetwork"></label>
     <label>Password <input id="pass" type="password" autocomplete="off"></label>
+    <label class="cb"><input type="checkbox" id="showpass"> Show password</label>
+  </details>
+
+  <details id="opts">
+    <summary>Options</summary>
     <label class="cb"><input type="checkbox" id="osupdate" checked> Install Samsung's software updates</label>
     <label class="cb"><input type="checkbox" id="forget"> Forget this Wi-Fi at the end (for tablets you'll give to someone else)</label>
     <label class="cb" id="anywayrow" hidden><input type="checkbox" id="anyway"> Try anyway on a tablet or Samsung software this page doesn't know</label>
