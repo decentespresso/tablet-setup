@@ -39,6 +39,10 @@ export function steps(p, ui) {
       // language list picked the wrong language. Start only once it has stayed quick for a minute.
       ui.log("   waiting until the tablet has taken keys quickly for a minute");
       await p.responsive({ need: 60, gap: 1000, maxMs: 30 * 60000 });
+      // A click on an empty spot (above "Welcome") puts Android in touch mode, which clears the
+      // keyboard focus: the keys below assume a fresh screen, and someone may have tapped around
+      // (once the focus was left on Accessibility and every later key landed one place off).
+      await p.click([960, 120]); await wait(1);
       await k("tab enter"); await wait(2);
       // A repeated Down picks the wrong language: walk the list again from the top until every Down
       // went through quickly. (A repeated Up does no harm: the list stops at its top.)

@@ -5275,6 +5275,8 @@ function steps(p, ui2) {
     ["welcome", "First page: language English (United States), then Start", async () => {
       ui2.log("   waiting until the tablet has taken keys quickly for a minute");
       await p.responsive({ need: 60, gap: 1e3, maxMs: 30 * 6e4 });
+      await p.click([960, 120]);
+      await wait(1);
       await k("tab enter");
       await wait(2);
       for (let i = 0; i < 5; i++) {
