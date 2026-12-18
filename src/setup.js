@@ -230,7 +230,7 @@ export class Setup {
       }
       return false;
     };
-    const start = Date.now(); let installs = 0, last = "", lastCheck = Date.now();
+    const start = Date.now(); let installs = 0, last = "", lastCheck = Date.now(), checks = 0;
     this.ui.log(`   build ${await build()}`);
     if (!(await openPage())) { this.ui.warn("couldn't find 'Download and install' in Settings > Software update"); return; }
     let texts = "";
@@ -245,10 +245,14 @@ export class Setup {
         await this.reconnect(60000); await sleep(20000);
         await this.run_("svc power stayon usb");
         this.ui.log(`   rebooted: ${before} -> ${await build()}`);
+        checks = 0;
         if (!(await openPage())) { this.ui.warn("couldn't reopen Software update after the reboot"); return; }
         continue;
       }
       if (nodes.some((n) => n.text === "Download and install") && Date.now() - lastCheck > 30000) {
+        // Android 16 sometimes just comes back to this page, with no "up to date" message: after
+        // 3 checks that found nothing, take it as up to date
+        if (++checks > 3) { this.ui.ok(`no further update offered (build ${await build()}, ${installs} update(s) installed)`); await this.run_("input keyevent HOME"); return; }
         await tapText(this.t, nodes, "Download and install"); lastCheck = Date.now(); this.ui.log("   checking for more updates"); continue;
       }
       for (const l of ["Download", "Resume", "Retry", "OK"]) if (await tapText(this.t, nodes, l)) { this.ui.log(`   tapped ${l}`); break; }

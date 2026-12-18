@@ -5786,7 +5786,7 @@ var Setup = class {
       return false;
     };
     const start = Date.now();
-    let installs = 0, last = "", lastCheck = Date.now();
+    let installs = 0, last = "", lastCheck = Date.now(), checks = 0;
     this.ui.log(`   build ${await build()}`);
     if (!await openPage()) {
       this.ui.warn("couldn't find 'Download and install' in Settings > Software update");
@@ -5811,6 +5811,7 @@ var Setup = class {
         await sleep(2e4);
         await this.run_("svc power stayon usb");
         this.ui.log(`   rebooted: ${before} -> ${await build()}`);
+        checks = 0;
         if (!await openPage()) {
           this.ui.warn("couldn't reopen Software update after the reboot");
           return;
@@ -5818,6 +5819,11 @@ var Setup = class {
         continue;
       }
       if (nodes.some((n) => n.text === "Download and install") && Date.now() - lastCheck > 3e4) {
+        if (++checks > 3) {
+          this.ui.ok(`no further update offered (build ${await build()}, ${installs} update(s) installed)`);
+          await this.run_("input keyevent HOME");
+          return;
+        }
         await tapText(this.t, nodes, "Download and install");
         lastCheck = Date.now();
         this.ui.log("   checking for more updates");
