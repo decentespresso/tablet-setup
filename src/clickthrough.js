@@ -91,7 +91,10 @@ export function steps(p, ui) {
     ["display", "Display mode: Light, Next", async () => { await k("shift+tab shift+tab enter"); await wait(22, "for 'You're all set up'"); }],
     ["done", "You're all set up: Home (the tablet drops off USB and comes back)", async () => {
       p.quiet(20000);
-      await k("tab tab enter");                                          // the picture, then Home await wait(20, "for the tablet to come back on USB");
+      const t = Date.now();
+      await k("tab tab enter");                                          // the picture, then Home
+      await wait(20, "for the tablet to come back on USB");
+      if (!(await p.waitForReturn(t, 40000))) ui.log("   (the tablet didn't leave USB: carrying on)");
       await p.reconnect({ onReplug: ui.replug });
       ui.replugDone();
     }],

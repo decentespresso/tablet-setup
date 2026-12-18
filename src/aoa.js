@@ -121,6 +121,15 @@ export class Pad {
     }
   }
 
+  // Wait (up to maxMs) until the tablet has come onto USB again after time t: after Home on the
+  // last setup screen it drops off a few seconds late, and a reconnect before that drop lands the
+  // next step's clicks on a tablet that is about to leave.
+  async waitForReturn(t, maxMs = 60000) {
+    const t0 = Date.now();
+    while ((arrived.get(this.serial) || 0) <= t && Date.now() - t0 < maxMs) await sleep(1000);
+    return (arrived.get(this.serial) || 0) > t;
+  }
+
   async reconnect(opts) {
     try { for (const id of [KBD, REL, CONS]) await this.ctl(UNREGISTER_HID, id); } catch {}
     await this.settleInflight();

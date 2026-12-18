@@ -131,6 +131,14 @@ var Pad = class {
       }
     }
   }
+  // Wait (up to maxMs) until the tablet has come onto USB again after time t: after Home on the
+  // last setup screen it drops off a few seconds late, and a reconnect before that drop lands the
+  // next step's clicks on a tablet that is about to leave.
+  async waitForReturn(t, maxMs = 6e4) {
+    const t0 = Date.now();
+    while ((arrived.get(this.serial) || 0) <= t && Date.now() - t0 < maxMs) await sleep(1e3);
+    return (arrived.get(this.serial) || 0) > t;
+  }
   async reconnect(opts) {
     try {
       for (const id of [KBD, REL, CONS]) await this.ctl(UNREGISTER_HID, id);
@@ -5338,7 +5346,10 @@ function steps(p, ui2) {
     }],
     ["done", "You're all set up: Home (the tablet drops off USB and comes back)", async () => {
       p.quiet(2e4);
+      const t = Date.now();
       await k("tab tab enter");
+      await wait(20, "for the tablet to come back on USB");
+      if (!await p.waitForReturn(t, 4e4)) ui2.log("   (the tablet didn't leave USB: carrying on)");
       await p.reconnect({ onReplug: ui2.replug });
       ui2.replugDone();
     }],
