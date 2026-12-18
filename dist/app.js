@@ -6392,6 +6392,13 @@ function choose(question, options) {
     });
   });
 }
+async function tryAnyway(reason) {
+  const k = await choose(
+    `${reason[0].toUpperCase() + reason.slice(1)}. Try anyway? It may get stuck, and then you finish the tablet's setup by hand.`,
+    [["try", "Try anyway"], ["stop", "Stop"]]
+  );
+  if (k === "stop") throw new Error(reason);
+}
 async function waitForReset(pad, serial) {
   pad.stopKeepAwake();
   const present = async () => (await navigator.usb.getDevices()).some((x) => x.serialNumber === serial);
@@ -6476,7 +6483,6 @@ for (const id of ["osupdate", "forget"]) {
 var SETUP_STEPS = new Setup(null, ui, {}).steps.map(([k, t]) => [k, t]);
 if (dev) {
   $("fromrow").hidden = false;
-  $("anywayrow").hidden = false;
   const names = [...steps(null, ui).map(([k, t]) => [k, t]), ...SETUP_STEPS];
   $("from").innerHTML = names.map(([k, t]) => `<option value="${k}">${k}: ${t}</option>`).join("");
 }
@@ -6559,8 +6565,8 @@ $("start").onclick = async () => {
       ui.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
       const profile = profileFor(s.model);
       if (!profile) throw new Error(`this is a ${s.model}: no setup is known for it`);
-      if (!profile.android.includes(s.android) && !$("anyway").checked)
-        throw new Error(`${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
+      if (!profile.android.includes(s.android))
+        await tryAnyway(`${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
       ui.ok(`known tablet: ${profile.name}`);
       if (s.setUp && from === "welcome") {
         const c = await choose("This tablet has already been set up.", [["erase", "Erase it and set it up again"], ["reapply", "Set it up again without erasing"], ["cancel", "Cancel"]]);
@@ -6582,7 +6588,7 @@ $("start").onclick = async () => {
       const info = await mtpInfo(pad.dev);
       if (info) ui.log(`   ${info.model}, Samsung software ${info.firmware}`);
       const v = judgeBeforeWizard(info);
-      if (!v.ok && !$("anyway").checked) throw new Error(v.reason);
+      if (!v.ok) await tryAnyway(v.reason);
       if (v.ok) ui.ok(`known tablet and software: ${v.profile.name}`);
       const clicks = steps(pad, ui);
       let ci = clicks.findIndex(([k]) => k === from);
