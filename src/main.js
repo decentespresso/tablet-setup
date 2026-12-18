@@ -76,10 +76,23 @@ if (!navigator.usb) { $("unsupported").hidden = false; $("start").disabled = tru
 // Wi-Fi details and options live in this browser only.
 // (localStorage, not a cookie: a cookie would go to the web server with every request)
 const wifiSaved = () => { $("wifisaved").textContent = $("ssid").value.trim() ? "Saved in this browser" : "Kept in this browser only"; };
+// Every Wi-Fi name and password used in this browser, so picking a known network fills in its password.
+const known = () => { try { return JSON.parse(localStorage.getItem("wifi-known") || "{}"); } catch { return {}; } };
+const remember = () => {
+  const n = $("ssid").value.trim();
+  if (n && $("pass").value) localStorage.setItem("wifi-known", JSON.stringify({ ...known(), [n]: $("pass").value }));
+};
 for (const id of ["ssid", "pass"]) {
   $(id).value = localStorage.getItem("wifi-" + id) || "";
-  $(id).oninput = () => { localStorage.setItem("wifi-" + id, $(id).value); wifiSaved(); };
+  $(id).oninput = () => {
+    if (id === "ssid" && known()[$("ssid").value.trim()] !== undefined) {
+      $("pass").value = known()[$("ssid").value.trim()]; localStorage.setItem("wifi-pass", $("pass").value);
+    }
+    localStorage.setItem("wifi-" + id, $(id).value); wifiSaved();
+  };
+  $(id).onchange = remember;
 }
+remember();
 wifiSaved();
 // The Wi-Fi name list: networks a tablet saw here last time, plus "name*" for names ending in digits
 // (decente01, decente02 -> decente*).
@@ -88,7 +101,7 @@ function fillSeen() {
   try { names = JSON.parse(localStorage.getItem("wifi-seen") || "[]"); } catch {}
   const pats = [...new Set(names.map((n) => n.match(/^(.*?[^\d\s-_])[\s-_]*\d+$/)?.[1]).filter((p) => p && p.length >= 3).map((p) => p + "*"))];
   $("seen").innerHTML = "";
-  for (const n of [...pats, ...names]) { const o = document.createElement("option"); o.value = n; $("seen").append(o); }
+  for (const n of [...new Set([...Object.keys(known()), ...pats, ...names])]) { const o = document.createElement("option"); o.value = n; $("seen").append(o); }
 }
 fillSeen();
 
