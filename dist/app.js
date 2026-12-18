@@ -31,6 +31,7 @@ var PAUSE = 12;
 var arrived = /* @__PURE__ */ new Map();
 navigator.usb?.addEventListener("connect", (e) => arrived.set(e.device.serialNumber, Date.now()));
 var SETTLE = 2e4;
+var LONG = 6e4;
 var within = (ms, p, msg) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(msg)), ms))]);
 var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function keyCode(k) {
@@ -57,29 +58,36 @@ var Pad = class {
   async attach(dev2) {
     this.dev = dev2;
     this.serial = dev2.serialNumber;
-    if (!dev2.opened) await within(5e3, dev2.open(), "the tablet didn't answer (opening USB)");
-    const v = await within(
-      5e3,
-      dev2.controlTransferIn({ requestType: "vendor", recipient: "device", request: GET_PROTOCOL, value: 0, index: 0 }, 2),
-      "the tablet didn't answer (USB keyboard check)"
-    );
+    if (!dev2.opened) await within(LONG, dev2.open(), "the tablet didn't answer (opening USB)");
+    const gp = dev2.controlTransferIn({ requestType: "vendor", recipient: "device", request: GET_PROTOCOL, value: 0, index: 0 }, 2);
+    this.inflight = gp.catch(() => {
+    });
+    const v = await within(LONG, gp, "the tablet didn't answer (USB keyboard check)");
     const version = v.data.getUint16(0, true);
     if (version < 2) throw new Error(`tablet speaks AOA ${version}: HID needs version 2`);
     for (const [id, desc] of [[KBD, KBD_DESC], [REL, REL_DESC], [CONS, CONS_DESC]]) {
-      await this.ctl(UNREGISTER_HID, id).catch(() => {
+      await this.ctl(UNREGISTER_HID, id, 0, void 0, LONG).catch(() => {
       });
-      await this.ctl(REGISTER_HID, id, desc.length);
-      await this.ctl(SET_HID_REPORT_DESC, id, 0, desc);
+      await this.ctl(REGISTER_HID, id, desc.length, void 0, LONG);
+      await this.ctl(SET_HID_REPORT_DESC, id, 0, desc, LONG);
     }
     await sleep(1e3);
     this.log(`USB keyboard and mouse connected (AOA ${version})`);
   }
-  ctl(request, value, index = 0, data = new Uint8Array(0)) {
-    return within(
-      5e3,
-      this.dev.controlTransferOut({ requestType: "vendor", recipient: "device", request, value, index }, data),
-      "the tablet didn't answer (USB keyboard)"
-    );
+  // A transfer that runs out of time is still in flight: closing the device then cuts it off, and
+  // that may be what wedges the tablet's USB until a replug (it happened twice right after an erase,
+  // when a freshly booted tablet answers slowly, and both times the first error was a time-out).
+  // So the limits are generous, and a reconnect waits for any transfer still in flight first.
+  ctl(request, value, index = 0, data = new Uint8Array(0), ms = 3e4) {
+    const p = this.dev.controlTransferOut({ requestType: "vendor", recipient: "device", request, value, index }, data);
+    this.inflight = p.catch(() => {
+    });
+    return within(ms, p, "the tablet didn't answer (USB keyboard)");
+  }
+  async settleInflight() {
+    await within(LONG, this.inflight || Promise.resolve(), "").catch(() => {
+    });
+    this.inflight = null;
   }
   // The same tablet (same serial number) among the devices this page may use.
   async find() {
@@ -109,6 +117,7 @@ var Pad = class {
         return;
       } catch (e) {
         this.log(`waiting for the tablet: ${e.message || e}`);
+        await this.settleInflight();
         try {
           await this.dev?.close();
         } catch {
@@ -127,6 +136,7 @@ var Pad = class {
       for (const id of [KBD, REL, CONS]) await this.ctl(UNREGISTER_HID, id);
     } catch {
     }
+    await this.settleInflight();
     try {
       await this.dev.close();
     } catch {

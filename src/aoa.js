@@ -31,6 +31,7 @@ const GAIN = 2.0414, STEP = 4, PAUSE = 12;
 const arrived = new Map();
 navigator.usb?.addEventListener("connect", (e) => arrived.set(e.device.serialNumber, Date.now()));
 const SETTLE = 20000;
+const LONG = 60000;      // time allowed for opening the tablet and registering the keyboard
 
 export const within = (ms, p, msg) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(msg)), ms))]);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -60,24 +61,32 @@ export class Pad {
   async attach(dev) {
     this.dev = dev; this.serial = dev.serialNumber;
     // WebUSB calls have no time limit: a jammed tablet would hang the page for ever.
-    if (!dev.opened) await within(5000, dev.open(), "the tablet didn't answer (opening USB)");
-    const v = await within(5000, dev.controlTransferIn({ requestType: "vendor", recipient: "device", request: GET_PROTOCOL, value: 0, index: 0 }, 2),
-      "the tablet didn't answer (USB keyboard check)");
+    if (!dev.opened) await within(LONG, dev.open(), "the tablet didn't answer (opening USB)");
+    const gp = dev.controlTransferIn({ requestType: "vendor", recipient: "device", request: GET_PROTOCOL, value: 0, index: 0 }, 2);
+    this.inflight = gp.catch(() => {});
+    const v = await within(LONG, gp, "the tablet didn't answer (USB keyboard check)");
     const version = v.data.getUint16(0, true);
     if (version < 2) throw new Error(`tablet speaks AOA ${version}: HID needs version 2`);
     for (const [id, desc] of [[KBD, KBD_DESC], [REL, REL_DESC], [CONS, CONS_DESC]]) {
-      await this.ctl(UNREGISTER_HID, id).catch(() => {});
-      await this.ctl(REGISTER_HID, id, desc.length);
-      await this.ctl(SET_HID_REPORT_DESC, id, 0, desc);
+      await this.ctl(UNREGISTER_HID, id, 0, undefined, LONG).catch(() => {});
+      await this.ctl(REGISTER_HID, id, desc.length, undefined, LONG);
+      await this.ctl(SET_HID_REPORT_DESC, id, 0, desc, LONG);
     }
     await sleep(1000);                  // let Android add the input devices
     this.log(`USB keyboard and mouse connected (AOA ${version})`);
   }
 
-  ctl(request, value, index = 0, data = new Uint8Array(0)) {
-    return within(5000, this.dev.controlTransferOut({ requestType: "vendor", recipient: "device", request, value, index }, data),
-      "the tablet didn't answer (USB keyboard)");
+  // A transfer that runs out of time is still in flight: closing the device then cuts it off, and
+  // that may be what wedges the tablet's USB until a replug (it happened twice right after an erase,
+  // when a freshly booted tablet answers slowly, and both times the first error was a time-out).
+  // So the limits are generous, and a reconnect waits for any transfer still in flight first.
+  ctl(request, value, index = 0, data = new Uint8Array(0), ms = 30000) {
+    const p = this.dev.controlTransferOut({ requestType: "vendor", recipient: "device", request, value, index }, data);
+    this.inflight = p.catch(() => {});
+    return within(ms, p, "the tablet didn't answer (USB keyboard)");
   }
+
+  async settleInflight() { await within(LONG, this.inflight || Promise.resolve(), "").catch(() => {}); this.inflight = null; }
 
   // The same tablet (same serial number) among the devices this page may use.
   async find() {
@@ -100,7 +109,9 @@ export class Pad {
         return;
       } catch (e) {
         this.log(`waiting for the tablet: ${e.message || e}`);
-        // A jammed USB line (timeouts, I/O or pipe errors) only clears on a fresh open.
+        // A jammed USB line (timeouts, I/O or pipe errors) only clears on a fresh open, but never
+        // close in the middle of a transfer.
+        await this.settleInflight();
         try { await this.dev?.close(); } catch {}
         // count from when the tablet last came onto USB: a reconnect can start before it has even left
         const since = Math.max(t0, arrived.get(this.serial) || 0);
@@ -112,6 +123,7 @@ export class Pad {
 
   async reconnect(opts) {
     try { for (const id of [KBD, REL, CONS]) await this.ctl(UNREGISTER_HID, id); } catch {}
+    await this.settleInflight();
     try { await this.dev.close(); } catch {}
     await this.connect(opts);
   }
