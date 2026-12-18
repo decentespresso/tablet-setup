@@ -56,11 +56,10 @@ function choose(question, options) {
   });
 }
 
-// A tablet or Samsung software this page doesn't know: say why, and let the person try anyway.
+// A tablet or Samsung software this page doesn't know: say so and carry on. If a step then gets
+// stuck, the page says what to do (John: always try, never ask "try anyway").
 async function tryAnyway(reason) {
-  const k = await choose(`${reason[0].toUpperCase() + reason.slice(1)}. Try anyway? It may get stuck, and then you finish the tablet's setup by hand.`,
-    [["try", "Try anyway"], ["stop", "Stop"]]);
-  if (k === "stop") throw new Error(reason);
+  ui.warn(`${reason[0].toUpperCase() + reason.slice(1)}: trying anyway. If it gets stuck, the page says what to do.`);
 }
 
 // After a factory reset: wait for the tablet to leave USB, come back, and reach its first screen.

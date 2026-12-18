@@ -6516,11 +6516,7 @@ function choose(question, options) {
   });
 }
 async function tryAnyway(reason) {
-  const k = await choose(
-    `${reason[0].toUpperCase() + reason.slice(1)}. Try anyway? It may get stuck, and then you finish the tablet's setup by hand.`,
-    [["try", "Try anyway"], ["stop", "Stop"]]
-  );
-  if (k === "stop") throw new Error(reason);
+  ui.warn(`${reason[0].toUpperCase() + reason.slice(1)}: trying anyway. If it gets stuck, the page says what to do.`);
 }
 async function waitForReset(pad, serial) {
   pad.stopKeepAwake();
