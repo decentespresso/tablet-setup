@@ -8,7 +8,7 @@ import { mtpInfo, judgeBeforeWizard, profileFor, PROFILES } from "./probe.js";
 // pages read them, so they come through Decent's mirror (or the local test server).
 const LOCAL = ["127.0.0.1", "localhost"].includes(location.hostname);
 const DECAID_BASE = LOCAL ? "decaid/"
-  : "https://fast.decentespresso.com/shadow/github.com/decentespresso/decaid/releases/latest/download/";
+  : "https://fast.decentespresso.com/web/decentespresso/decaid/";
 const HELP_APK = "decent-help.apk";
 
 const $ = (id) => document.getElementById(id);

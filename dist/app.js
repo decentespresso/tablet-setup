@@ -6282,7 +6282,7 @@ function judgeBeforeWizard(info) {
 
 // src/main.js
 var LOCAL = ["127.0.0.1", "localhost"].includes(location.hostname);
-var DECAID_BASE = LOCAL ? "decaid/" : "https://fast.decentespresso.com/shadow/github.com/decentespresso/decaid/releases/latest/download/";
+var DECAID_BASE = LOCAL ? "decaid/" : "https://fast.decentespresso.com/web/decentespresso/decaid/";
 var HELP_APK = "decent-help.apk";
 var $ = (id) => document.getElementById(id);
 var dev = new URLSearchParams(location.search).has("dev");
