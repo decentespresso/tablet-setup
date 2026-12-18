@@ -5590,7 +5590,10 @@ var Setup = class {
         if (btn) {
           await tap(this.t, btn.x, btn.y);
           await sleep(2500);
-        } else await sleep(1500);
+        } else {
+          await this.run_("input swipe 960 1000 960 300 400");
+          await sleep(1500);
+        }
         continue;
       }
       const fdr = nodes.find((n) => n.text === "Factory data reset" && n.y > 200);
