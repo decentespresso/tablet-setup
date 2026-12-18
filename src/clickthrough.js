@@ -127,7 +127,7 @@ export async function connectAndAllow(p, serial, ui, { quick = false } = {}) {
   }
   // Answer the question each time the tablet asks (after a retry it asks again), two seconds after
   // this page's key goes out: earlier, the keys can reach the tablet before the question is up.
-  let asked = 0;
+  let asked = 0, noAnswers = 0;
   const answer = async () => {
     const n = ++asked;
     await sleep(2500);
@@ -138,7 +138,13 @@ export async function connectAndAllow(p, serial, ui, { quick = false } = {}) {
   const pending = Tablet.connect(serial, ui.log, {
     timeoutMs: quick ? 100000 : 10 * 60000,
     onPrompt: () => { answer(); },
-    onNoAnswer: () => (quick && !asked) || ui.stuck("On the tablet: tick \u201cAlways allow from this computer\u201d and tap Allow. No such question on the tablet? Unplug it and plug it back in."),
+    // The first try often runs out while the keys are still answering (twice in two full runs, both
+    // allowed on the retry a few seconds later): ask the person only when a retry has run out too.
+    onNoAnswer: () => {
+      if (quick && !asked) return;
+      if (++noAnswers < 2) { ui.log("   no answer yet: asking again"); return; }
+      ui.stuck("On the tablet: tick \u201cAlways allow from this computer\u201d and tap Allow. No such question on the tablet? Unplug it and plug it back in.");
+    },
   }).then((t) => (tablet = t), (e) => (err = e));
   await pending;
   ui.replugDone();
