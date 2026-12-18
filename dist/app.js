@@ -5084,6 +5084,12 @@ async function findAdbDevice(serial) {
   const devs = await manager.getDevices();
   return devs.find((d) => !serial || d.serial === serial);
 }
+var promptAware = (onPrompt) => async function* (credentials, getNextRequest) {
+  for await (const packet of AdbPublicKeyAuthenticator(credentials, getNextRequest)) {
+    setTimeout(() => onPrompt?.(), 0);
+    yield packet;
+  }
+};
 var Tablet = class _Tablet {
   constructor(adb, serial, log) {
     this.adb = adb;
@@ -5095,7 +5101,7 @@ var Tablet = class _Tablet {
   // limit, so a tablet that never answers would hang the page): closing the USB device lets go of the
   // stuck request. onNoAnswer() is told when the tablet hasn't answered (usually the "Allow USB
   // debugging?" prompt is waiting, or its USB has jammed).
-  static async connect(serial, log, { timeoutMs = 18e4, onNoAnswer } = {}) {
+  static async connect(serial, log, { timeoutMs = 18e4, onNoAnswer, onPrompt } = {}) {
     const t0 = Date.now();
     let lastErr = "";
     while (Date.now() - t0 < timeoutMs) {
@@ -5105,7 +5111,12 @@ var Tablet = class _Tablet {
         try {
           const login = (async () => {
             const connection = await d.connect();
-            const transport = await AdbDaemonTransport.authenticate({ serial: d.serial, connection, credentialStore: store });
+            const transport = await AdbDaemonTransport.authenticate({
+              serial: d.serial,
+              connection,
+              credentialStore: store,
+              authenticators: [AdbSignatureAuthenticator, promptAware(onPrompt)]
+            });
             return new _Tablet(new Adb(transport), d.serial, log);
           })();
           const t = await Promise.race([login, new Promise((_, no) => timer = setTimeout(() => no(new Error("NOANSWER")), 45e3))]);
@@ -5309,17 +5320,21 @@ async function connectAndAllow(p, serial, ui2) {
     await p.keys("home");
     await sleep(1500);
   }
+  let asked = 0;
+  const answer = async () => {
+    const n = ++asked;
+    await sleep(2500);
+    if (tablet || err || n !== asked) return;
+    ui2.log("  allowing USB debugging for this browser");
+    await p.keys("tab", "space", "tab", "tab", "enter").catch((e) => ui2.log("  keys failed: " + e.message));
+  };
   const pending = Tablet.connect(serial, ui2.log, {
     timeoutMs: 10 * 6e4,
+    onPrompt: () => {
+      answer();
+    },
     onNoAnswer: () => ui2.stuck("On the tablet: tick \u201CAlways allow from this computer\u201D and tap Allow. No such question on the tablet? Unplug it and plug it back in.")
   }).then((t) => tablet = t, (e) => err = e);
-  for (let i = 0; i < 24 && !tablet && !err; i++) await sleep(500);
-  if (!tablet && !err) {
-    ui2.log("  allowing USB debugging for this browser");
-    await p.keys("tab", "space", "tab", "tab", "enter");
-    await sleep(3e3);
-    if (!tablet && !err) ui2.log('  (if the tablet still asks "Allow USB debugging?": tick Always allow and tap Allow)');
-  }
   await pending;
   ui2.replugDone();
   if (err) throw err;

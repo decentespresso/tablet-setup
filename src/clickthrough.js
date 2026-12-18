@@ -13,8 +13,8 @@ const STAY_AWAKE = [1786, 668], DEV_SCROLL = 14, USB_DEBUG_ROW = [1004, 821];
 export function steps(p, ui) {
   const wait = async (s, why) => { if (why) ui.log(`  waiting ${s}s ${why}`); await sleep(s * 1000); };
   // The wizard is answered with keys, not clicks: keys don't depend on where a button is drawn, and
-  // they work in any language. "up*40" = Up 40 times. Worked out 2026-12-18 on an SM-X210 erased to
-  // Android 15 (it came up in Traditional Chinese), and from German. Two things to know: on the
+  // they work in any language. "up*40" = Up 40 times. Worked out 2026-12-18 on an SM-X210 erased on
+  // Android 16, X210XXSEEZK3 (it came up in Traditional Chinese), and from German. Two things to know: on the
   // two-pane screens the first Shift+Tab lands on the left title panel and the second on the
   // bottom-right button (Next / Skip / More), so Shift+Tab is used to reach it whatever the list
   // above holds (Wi-Fi networks); and the language list is walked from its top, so where it starts
@@ -106,18 +106,21 @@ export async function connectAndAllow(p, serial, ui) {
     ui.replugDone(); ui.log("   USB debugging is on");
     await p.keys("home"); await sleep(1500);
   }
+  // Answer the question each time the tablet asks (after a retry it asks again), two seconds after
+  // this page's key goes out: earlier, the keys can reach the tablet before the question is up.
+  let asked = 0;
+  const answer = async () => {
+    const n = ++asked;
+    await sleep(2500);
+    if (tablet || err || n !== asked) return;
+    ui.log("  allowing USB debugging for this browser");
+    await p.keys("tab", "space", "tab", "tab", "enter").catch((e) => ui.log("  keys failed: " + e.message));
+  };
   const pending = Tablet.connect(serial, ui.log, {
     timeoutMs: 10 * 60000,
+    onPrompt: () => { answer(); },
     onNoAnswer: () => ui.stuck("On the tablet: tick \u201cAlways allow from this computer\u201d and tap Allow. No such question on the tablet? Unplug it and plug it back in."),
   }).then((t) => (tablet = t), (e) => (err = e));
-  // One attempt only: if the prompt were already gone, a second click could land on a settings row.
-  // the prompt follows the USB change and the "charging only" notice
-  for (let i = 0; i < 24 && !tablet && !err; i++) await sleep(500);
-  if (!tablet && !err) {
-    ui.log("  allowing USB debugging for this browser");
-    await p.keys("tab", "space", "tab", "tab", "enter"); await sleep(3000);
-    if (!tablet && !err) ui.log("  (if the tablet still asks \"Allow USB debugging?\": tick Always allow and tap Allow)");
-  }
   await pending;
   ui.replugDone();
   if (err) throw err;

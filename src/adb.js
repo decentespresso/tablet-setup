@@ -1,7 +1,7 @@
 // adb in the browser, over WebUSB, with the open-source Tango library (@yume-chan/adb).
 // This page has its own adb key (kept in the browser), so the tablet asks "Allow USB debugging?"
 // once for this browser, separately from any computer's adb.
-import { Adb, AdbDaemonTransport } from "@yume-chan/adb";
+import { Adb, AdbDaemonTransport, AdbSignatureAuthenticator, AdbPublicKeyAuthenticator } from "@yume-chan/adb";
 import { AdbDaemonWebUsbDeviceManager } from "@yume-chan/adb-daemon-webusb";
 import AdbWebCredentialStore from "@yume-chan/adb-credential-web";
 import { ReadableStream } from "@yume-chan/stream-extra";
@@ -16,6 +16,15 @@ export async function findAdbDevice(serial) {
   return devs.find((d) => !serial || d.serial === serial);
 }
 
+// The tablet shows "Allow USB debugging?" when it gets this page's public key (its signature of a
+// known key was refused). Tell onPrompt() right as the key goes out, so it can answer the question.
+const promptAware = (onPrompt) => async function* (credentials, getNextRequest) {
+  for await (const packet of AdbPublicKeyAuthenticator(credentials, getNextRequest)) {
+    setTimeout(() => onPrompt?.(), 0);   // the packet goes out when it's yielded
+    yield packet;
+  }
+};
+
 export class Tablet {
   constructor(adb, serial, log) { this.adb = adb; this.serial = serial; this.log = log; }
 
@@ -24,7 +33,7 @@ export class Tablet {
   // limit, so a tablet that never answers would hang the page): closing the USB device lets go of the
   // stuck request. onNoAnswer() is told when the tablet hasn't answered (usually the "Allow USB
   // debugging?" prompt is waiting, or its USB has jammed).
-  static async connect(serial, log, { timeoutMs = 180000, onNoAnswer } = {}) {
+  static async connect(serial, log, { timeoutMs = 180000, onNoAnswer, onPrompt } = {}) {
     const t0 = Date.now();
     let lastErr = "";
     while (Date.now() - t0 < timeoutMs) {
@@ -34,7 +43,10 @@ export class Tablet {
         try {
           const login = (async () => {
             const connection = await d.connect();
-            const transport = await AdbDaemonTransport.authenticate({ serial: d.serial, connection, credentialStore: store });
+            const transport = await AdbDaemonTransport.authenticate({
+              serial: d.serial, connection, credentialStore: store,
+              authenticators: [AdbSignatureAuthenticator, promptAware(onPrompt)],
+            });
             return new Tablet(new Adb(transport), d.serial, log);
           })();
           const t = await Promise.race([login, new Promise((_, no) => (timer = setTimeout(() => no(new Error("NOANSWER")), 45000)))]);
