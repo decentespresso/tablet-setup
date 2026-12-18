@@ -5759,6 +5759,33 @@ var Setup = class {
   }
   // ---- 1. Samsung OS update (port of samsung-update.py) -----------------------------------------
   async osUpdate() {
+    await this.osUpdateOnly();
+    await this.finishUpdateIntro();
+  }
+  // A major update (Android 15 to 16, One UI 8) leaves Samsung's own intro to click through
+  // ("Welcome, One UI 8.0: Start", Samsung account: More, Skip, Side button: Next, "You're all set
+  // up!": Home). Until then user_setup_complete is 0 and HOME goes nowhere ("Not going home because
+  // user setup is in progress"), so the home screen step can't work. Seen 2026-12-18, X210 S9DYJ5 to U9EYL4.
+  async finishUpdateIntro() {
+    const done = async () => (await this.sh("settings get secure user_setup_complete")).trim() === "1";
+    if (await done()) return;
+    this.ui.log("   the update left Samsung's intro screens open: clicking through them");
+    const WORDS = ["Start", "Next", "Continue", "Agree", "Accept", "Skip", "Done", "Finish", "OK", "Got it", "Later", "Not now", "No thanks", "Home", "More"];
+    await this.run_("input keyevent HOME");
+    await sleep(3e3);
+    for (let i = 0; i < 20 && !await done(); i++) {
+      const nodes = await screen(this.t);
+      const hit = WORDS.map((w) => nodes.find((n) => (n.text || n.desc).toLowerCase() === w.toLowerCase())).find(Boolean);
+      if (hit) {
+        this.ui.log(`   ${hit.text || hit.desc}`);
+        await tap(this.t, hit.x, hit.y);
+      } else await this.run_("input keyevent HOME");
+      await sleep(3e3);
+    }
+    if (await done()) this.ui.ok("update intro finished: Home works again");
+    else this.ui.warn("Samsung's update intro is still open: press Home on the tablet and go through its screens");
+  }
+  async osUpdateOnly() {
     if (this.o.skipOs) {
       this.ui.log("   skipped");
       return;
