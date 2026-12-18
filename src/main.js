@@ -32,6 +32,8 @@ const ui = {
   replug() { banner("Unplug the tablet and plug it back in"); ui.log("!! the tablet refuses the USB keyboard: unplug it and plug it back in"); },
   replugDone() { banner(null); },
   stuck(msg) { banner(msg); ui.log("!! " + msg); },
+  // Remember the Wi-Fi networks the tablet saw, for the Wi-Fi name list next time.
+  sawNetworks(names) { localStorage.setItem("wifi-seen", JSON.stringify(names.slice(0, 40))); fillSeen(); },
   allowQuiet(ms) { quietUntil = Math.max(quietUntil, Date.now() + ms); },
 };
 // Leaving (or reloading) the page mid-run while the tablet is busy can crash Chrome: unplug first.
@@ -79,6 +81,17 @@ for (const id of ["ssid", "pass"]) {
   $(id).oninput = () => { localStorage.setItem("wifi-" + id, $(id).value); wifiSaved(); };
 }
 wifiSaved();
+// The Wi-Fi name list: networks a tablet saw here last time, plus "name*" for names ending in digits
+// (decente01, decente02 -> decente*).
+function fillSeen() {
+  let names = [];
+  try { names = JSON.parse(localStorage.getItem("wifi-seen") || "[]"); } catch {}
+  const pats = [...new Set(names.map((n) => n.match(/^(.*?[^\d\s-_])[\s-_]*\d+$/)?.[1]).filter((p) => p && p.length >= 3).map((p) => p + "*"))];
+  $("seen").innerHTML = "";
+  for (const n of [...pats, ...names]) { const o = document.createElement("option"); o.value = n; $("seen").append(o); }
+}
+fillSeen();
+
 // Folded away when this browser already has Wi-Fi details, open when it has none.
 const wifiTitle = () => {
   const n = $("ssid").value.trim();

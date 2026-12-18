@@ -167,27 +167,33 @@ export class Setup {
   async wifiUp() { return /Wifi is connected to/.test(await this.sh("cmd wifi status").catch(() => "")); }
 
   // ---- 0. Wi-Fi --------------------------------------------------------------------------------
+  // Networks the tablet can see: [{name, rssi, flags}], strongest first (one entry per name).
+  async scan() {
+    await this.run_("svc wifi enable"); await sleep(3000);
+    await this.run_("cmd wifi start-scan"); await sleep(4000);
+    const best = new Map();
+    for (const line of (await this.sh("cmd wifi list-scan-results").catch(() => "")).split("\n").slice(1)) {
+      const f = line.trim().split(/\s+/);
+      if (f.length < 6) continue;
+      const rssi = parseInt(f[2]), name = f.slice(4, -1).join(" "), flags = f[f.length - 1];
+      if (name && (!best.has(name) || rssi > best.get(name).rssi)) best.set(name, { name, rssi, flags });
+    }
+    const all = [...best.values()].sort((a, b) => b.rssi - a.rssi);
+    if (all.length) this.ui.sawNetworks?.(all.map((n) => n.name));   // the page offers them next time
+    return all;
+  }
+
   async wifi() {
     const { ssid, pass } = this.o.wifi || {};
     if (!ssid || !pass) {
+      await this.scan().catch(() => {});
       if (!(await this.wifiUp())) this.ui.warn("no Wi-Fi details: the OS update and Chrome's Decent tiles are skipped");
       return;
     }
     this.ui.log(`joining ${ssid}`);   // the password is never shown
-    await this.run_("svc wifi enable"); await sleep(3000);
     const re = globRe(ssid);
     let cands = [];
-    for (let i = 0; i < 3 && !cands.length; i++) {
-      await this.run_("cmd wifi start-scan"); await sleep(4000);
-      const best = new Map();
-      for (const line of (await this.sh("cmd wifi list-scan-results").catch(() => "")).split("\n").slice(1)) {
-        const f = line.trim().split(/\s+/);
-        if (f.length < 6) continue;
-        const rssi = parseInt(f[2]), name = f.slice(4, -1).join(" "), flags = f[f.length - 1];
-        if (re.test(name) && (!best.has(name) || rssi > best.get(name).rssi)) best.set(name, { rssi, flags });
-      }
-      cands = [...best].sort((a, b) => b[1].rssi - a[1].rssi).map(([name, v]) => ({ name, flags: v.flags }));
-    }
+    for (let i = 0; i < 3 && !cands.length; i++) cands = (await this.scan()).filter((n) => re.test(n.name));
     if (!cands.length) cands = [{ name: ssid, flags: "[WPA2-PSK]" }];   // hidden, or an exact name
     for (const c of cands) {
       const sec = /PSK/.test(c.flags) ? "wpa2" : /SAE/.test(c.flags) ? "wpa3" : "wpa2";
@@ -199,6 +205,7 @@ export class Setup {
     }
     this.ui.warn(`Wi-Fi didn't connect to any ${ssid} network (check the password)`);
   }
+
 
   async forgetWifi() {
     const ids = new Set((await this.sh("cmd wifi list-networks").catch(() => "")).split("\n").slice(1).map((l) => l.trim().split(/\s+/)[0]).filter((x) => /^\d+$/.test(x)));

@@ -37,8 +37,8 @@
   <details id="wifi">
     <summary id="wifititle">Wi-Fi for the tablet</summary>
     <p class="note">The tablet needs Wi-Fi for Samsung's software updates. End the name with <code>*</code> to try every
-      network that starts with it. <span id="wifisaved">Saved in this browser only</span>: the page sends it nowhere but the tablet.</p>
-    <label>Wi-Fi name <input id="ssid" autocomplete="off" placeholder="e.g. MyNetwork"></label>
+      network that starts with it. After the first tablet, the list offers the networks it saw. <span id="wifisaved">Saved in this browser only</span>: the page sends it nowhere but the tablet.</p>
+    <label>Wi-Fi name <input id="ssid" autocomplete="off" list="seen" placeholder="e.g. MyNetwork"><datalist id="seen"></datalist></label>
     <label>Password <input id="pass" type="password" autocomplete="off"></label>
     <label class="cb"><input type="checkbox" id="showpass"> Show password</label>
   </details>

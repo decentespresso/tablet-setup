@@ -5617,29 +5617,35 @@ var Setup = class {
     return /Wifi is connected to/.test(await this.sh("cmd wifi status").catch(() => ""));
   }
   // ---- 0. Wi-Fi --------------------------------------------------------------------------------
+  // Networks the tablet can see: [{name, rssi, flags}], strongest first (one entry per name).
+  async scan() {
+    await this.run_("svc wifi enable");
+    await sleep(3e3);
+    await this.run_("cmd wifi start-scan");
+    await sleep(4e3);
+    const best = /* @__PURE__ */ new Map();
+    for (const line of (await this.sh("cmd wifi list-scan-results").catch(() => "")).split("\n").slice(1)) {
+      const f = line.trim().split(/\s+/);
+      if (f.length < 6) continue;
+      const rssi = parseInt(f[2]), name = f.slice(4, -1).join(" "), flags = f[f.length - 1];
+      if (name && (!best.has(name) || rssi > best.get(name).rssi)) best.set(name, { name, rssi, flags });
+    }
+    const all2 = [...best.values()].sort((a, b) => b.rssi - a.rssi);
+    if (all2.length) this.ui.sawNetworks?.(all2.map((n) => n.name));
+    return all2;
+  }
   async wifi() {
     const { ssid, pass } = this.o.wifi || {};
     if (!ssid || !pass) {
+      await this.scan().catch(() => {
+      });
       if (!await this.wifiUp()) this.ui.warn("no Wi-Fi details: the OS update and Chrome's Decent tiles are skipped");
       return;
     }
     this.ui.log(`joining ${ssid}`);
-    await this.run_("svc wifi enable");
-    await sleep(3e3);
     const re = globRe(ssid);
     let cands = [];
-    for (let i = 0; i < 3 && !cands.length; i++) {
-      await this.run_("cmd wifi start-scan");
-      await sleep(4e3);
-      const best = /* @__PURE__ */ new Map();
-      for (const line of (await this.sh("cmd wifi list-scan-results").catch(() => "")).split("\n").slice(1)) {
-        const f = line.trim().split(/\s+/);
-        if (f.length < 6) continue;
-        const rssi = parseInt(f[2]), name = f.slice(4, -1).join(" "), flags = f[f.length - 1];
-        if (re.test(name) && (!best.has(name) || rssi > best.get(name).rssi)) best.set(name, { rssi, flags });
-      }
-      cands = [...best].sort((a, b) => b[1].rssi - a[1].rssi).map(([name, v]) => ({ name, flags: v.flags }));
-    }
+    for (let i = 0; i < 3 && !cands.length; i++) cands = (await this.scan()).filter((n) => re.test(n.name));
     if (!cands.length) cands = [{ name: ssid, flags: "[WPA2-PSK]" }];
     for (const c of cands) {
       const sec = /PSK/.test(c.flags) ? "wpa2" : /SAE/.test(c.flags) ? "wpa3" : "wpa2";
@@ -6352,6 +6358,11 @@ var ui = {
     banner(msg);
     ui.log("!! " + msg);
   },
+  // Remember the Wi-Fi networks the tablet saw, for the Wi-Fi name list next time.
+  sawNetworks(names) {
+    localStorage.setItem("wifi-seen", JSON.stringify(names.slice(0, 40)));
+    fillSeen();
+  },
   allowQuiet(ms) {
     quietUntil = Math.max(quietUntil, Date.now() + ms);
   }
@@ -6415,6 +6426,21 @@ for (const id of ["ssid", "pass"]) {
   };
 }
 wifiSaved();
+function fillSeen() {
+  let names = [];
+  try {
+    names = JSON.parse(localStorage.getItem("wifi-seen") || "[]");
+  } catch {
+  }
+  const pats = [...new Set(names.map((n) => n.match(/^(.*?[^\d\s-_])[\s-_]*\d+$/)?.[1]).filter((p) => p && p.length >= 3).map((p) => p + "*"))];
+  $("seen").innerHTML = "";
+  for (const n of [...pats, ...names]) {
+    const o = document.createElement("option");
+    o.value = n;
+    $("seen").append(o);
+  }
+}
+fillSeen();
 var wifiTitle = () => {
   const n = $("ssid").value.trim();
   $("wifititle").textContent = n ? `Wi-Fi for the tablet: ${n} (saved in this browser)` : "Wi-Fi for the tablet";
