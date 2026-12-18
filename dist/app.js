@@ -5188,8 +5188,10 @@ var Tablet = class _Tablet {
     }
   }
   // Shell command output as text, without carriage returns or the trailing newline.
-  async sh(cmd) {
-    const out = await this.adb.subprocess.noneProtocol.spawnWaitText(cmd);
+  // No adb shell command is allowed to hang the page: past 2 minutes it fails (installs and the
+  // like that take longer pass their own limit).
+  async sh(cmd, ms = 12e4) {
+    const out = await within(ms, this.adb.subprocess.noneProtocol.spawnWaitText(cmd), `the tablet didn't finish '${cmd.slice(0, 40)}' in ${ms / 1e3}s`);
     return out.replace(/\r/g, "").replace(/\n$/, "");
   }
   // Fire and forget (errors only logged).
@@ -5217,7 +5219,7 @@ var Tablet = class _Tablet {
   async install(bytes, name, flags = "-r") {
     const path = `/data/local/tmp/${name}`;
     await this.push(bytes, path);
-    const out = await this.sh(`pm install ${flags} ${path}; rm -f ${path}`);
+    const out = await this.sh(`pm install ${flags} ${path}; rm -f ${path}`, 10 * 6e4);
     return out.trim().split("\n").pop();
   }
   async reboot() {
@@ -5402,7 +5404,7 @@ async function connectAndAllow(p, serial, ui2, { quick = false } = {}) {
 // src/ui.js
 async function dump(t, tries = 8) {
   for (let i = 0; i < tries; i++) {
-    const out = await t.sh("uiautomator dump --compressed /sdcard/ui.xml 2>&1");
+    const out = await t.sh("timeout 20 uiautomator dump --compressed /sdcard/ui.xml 2>&1").catch((e) => e.message);
     if (out.includes("dumped")) {
       const xml = await t.sh("cat /sdcard/ui.xml");
       const doc = new DOMParser().parseFromString(xml.slice(xml.indexOf("<")), "text/xml");
