@@ -180,7 +180,25 @@ export class Pad {
     await sleep(800);
   }
 
+  // A key is sent as two USB transfers, press and release. If the tablet is slow to take them (it is,
+  // for a minute or more after it boots), the release comes late and Android repeats the key: a Down
+  // in a list then lands on the wrong row. So: wait until the tablet takes a key quickly (a lone Ctrl
+  // tap, as for keep-awake) before keys that matter.
+  async responsive({ fast = 150, need = 3, maxMs = 300000 } = {}) {
+    const t0 = Date.now(); let ok = 0, told = false;
+    while (ok < need && Date.now() - t0 < maxMs) {
+      const s = performance.now();
+      await this.do(() => this.wake());
+      const ms = performance.now() - s;
+      if (ms < fast) ok++;
+      else { ok = 0; if (!told) { told = true; this.log(`   the tablet is slow to take keys (${Math.round(ms)} ms): waiting until it's quicker`); } await sleep(1000); }
+    }
+    if (told) this.log(`   the tablet takes keys quickly again (after ${Math.round((Date.now() - t0) / 1000)}s)`);
+  }
+
+  // Returns how long the slowest key was held down (press sent to release sent), in ms.
   async keys(...names) {               // "meta+i", "home", "enter"...
+    let held = 0;
     for (const n of names) {
       await this.do(async () => {
         if (CONSUMER[n]) {
@@ -190,11 +208,14 @@ export class Pad {
         }
         const parts = n.split("+"), k = parts.pop();
         const m = parts.reduce((a, p) => a | MOD[p], 0);
+        const t = performance.now();
         await this.send(KBD, [m, 0, keyCode(k), 0, 0, 0, 0, 0]); await sleep(30);
-        await this.send(KBD, [0, 0, 0, 0, 0, 0, 0, 0]); await sleep(30);
+        await this.send(KBD, [0, 0, 0, 0, 0, 0, 0, 0]);
+        held = Math.max(held, performance.now() - t); await sleep(30);
       });
       await sleep(400);
     }
+    return held;
   }
 
   async release() {

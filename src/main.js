@@ -259,4 +259,4 @@ $("start").onclick = async () => {
     running = false; $("start").disabled = false;
   }
 };
-window.__dev = { Tablet, Setup, mtpInfo, log: ui.log };
+window.__dev = { Tablet, Setup, mtpInfo, Pad, log: ui.log };

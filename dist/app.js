@@ -216,7 +216,32 @@ var Pad = class {
     }
     await sleep(800);
   }
+  // A key is sent as two USB transfers, press and release. If the tablet is slow to take them (it is,
+  // for a minute or more after it boots), the release comes late and Android repeats the key: a Down
+  // in a list then lands on the wrong row. So: wait until the tablet takes a key quickly (a lone Ctrl
+  // tap, as for keep-awake) before keys that matter.
+  async responsive({ fast = 150, need = 3, maxMs = 3e5 } = {}) {
+    const t0 = Date.now();
+    let ok = 0, told = false;
+    while (ok < need && Date.now() - t0 < maxMs) {
+      const s = performance.now();
+      await this.do(() => this.wake());
+      const ms = performance.now() - s;
+      if (ms < fast) ok++;
+      else {
+        ok = 0;
+        if (!told) {
+          told = true;
+          this.log(`   the tablet is slow to take keys (${Math.round(ms)} ms): waiting until it's quicker`);
+        }
+        await sleep(1e3);
+      }
+    }
+    if (told) this.log(`   the tablet takes keys quickly again (after ${Math.round((Date.now() - t0) / 1e3)}s)`);
+  }
+  // Returns how long the slowest key was held down (press sent to release sent), in ms.
   async keys(...names) {
+    let held = 0;
     for (const n of names) {
       await this.do(async () => {
         if (CONSUMER[n]) {
@@ -229,13 +254,16 @@ var Pad = class {
         }
         const parts = n.split("+"), k = parts.pop();
         const m = parts.reduce((a, p) => a | MOD[p], 0);
+        const t = performance.now();
         await this.send(KBD, [m, 0, keyCode(k), 0, 0, 0, 0, 0]);
         await sleep(30);
         await this.send(KBD, [0, 0, 0, 0, 0, 0, 0, 0]);
+        held = Math.max(held, performance.now() - t);
         await sleep(30);
       });
       await sleep(400);
     }
+    return held;
   }
   async release() {
     this.stopKeepAwake();
@@ -5217,15 +5245,26 @@ function steps(p, ui2) {
     if (why) ui2.log(`  waiting ${s}s ${why}`);
     await sleep(s * 1e3);
   };
-  const k = (spec) => p.keys(...spec.split(" ").flatMap((t) => {
-    const [n, c] = t.split("*");
-    return Array(Number(c || 1)).fill(n);
-  }));
+  const SLOW = 300;
+  const k = async (spec) => {
+    await p.responsive();
+    const held = await p.keys(...spec.split(" ").flatMap((t) => {
+      const [n, c] = t.split("*");
+      return Array(Number(c || 1)).fill(n);
+    }));
+    if (held > SLOW) ui2.log(`   ! a key took ${Math.round(held)} ms to let go: the tablet may have repeated it`);
+    return held;
+  };
   return [
     ["welcome", "First page: language English (United States), then Start", async () => {
       await k("tab enter");
       await wait(2);
-      await k("up*40 down*23 enter");
+      for (let i = 0; i < 5; i++) {
+        await k("up*40");
+        if (await k("down*23") <= SLOW) break;
+        ui2.log("   walking the language list again");
+      }
+      await k("enter");
       await wait(1);
       await k("up*40 shift+tab enter");
       await wait(4);
@@ -6704,4 +6743,4 @@ $("start").onclick = async () => {
     $("start").disabled = false;
   }
 };
-window.__dev = { Tablet, Setup, mtpInfo, log: ui.log };
+window.__dev = { Tablet, Setup, mtpInfo, Pad, log: ui.log };

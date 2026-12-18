@@ -22,13 +22,27 @@ export function steps(p, ui) {
   // Screens can take a while to appear (Protect your tablet once took over 9 s): keys sent before a
   // screen is up go to the old one, and every later step lands on the wrong screen. So the waits
   // between screens are generous.
-  const k = (spec) => p.keys(...spec.split(" ").flatMap((t) => { const [n, c] = t.split("*"); return Array(Number(c || 1)).fill(n); }));
+  // Android repeats a key held for 400 ms or more; above 300 ms a key may have been repeated.
+  const SLOW = 300;
+  const k = async (spec) => {
+    await p.responsive();
+    const held = await p.keys(...spec.split(" ").flatMap((t) => { const [n, c] = t.split("*"); return Array(Number(c || 1)).fill(n); }));
+    if (held > SLOW) ui.log(`   ! a key took ${Math.round(held)} ms to let go: the tablet may have repeated it`);
+    return held;
+  };
   return [
     ["welcome", "First page: language English (United States), then Start", async () => {
       // Tab = the language box, Enter opens the list; Up x40 = top of the list; English (United
       // States) is 23 rows down; Enter picks it; from the top row Shift+Tab wraps round to OK.
       await k("tab enter"); await wait(2);
-      await k("up*40 down*23 enter"); await wait(1);
+      // A repeated Down picks the wrong language: walk the list again from the top until every Down
+      // went through quickly. (A repeated Up does no harm: the list stops at its top.)
+      for (let i = 0; i < 5; i++) {
+        await k("up*40");
+        if (await k("down*23") <= SLOW) break;
+        ui.log("   walking the language list again");
+      }
+      await k("enter"); await wait(1);
       await k("up*40 shift+tab enter"); await wait(4);
       await k("tab tab enter"); await wait(12, "for the terms page");     // language box, Start
     }],
