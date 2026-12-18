@@ -6384,7 +6384,8 @@ async function mtpInfo(dev2) {
     } catch {
     }
     return info;
-  } catch {
+  } catch (e) {
+    mtpInfo.lastError = e.message || String(e);
     return null;
   } finally {
     try {
@@ -6694,10 +6695,14 @@ $("start").onclick = async () => {
       if (known2) ui.log("   (model and software already checked over adb before the erase)");
       else {
         ui.say("Identifying the tablet");
-        if (info) ui.log(`   ${info.model}, Samsung software ${info.firmware}`);
-        const v = judgeBeforeWizard(info);
-        if (!v.ok) await tryAnyway(v.reason);
-        if (v.ok) ui.ok(`known tablet and software: ${v.profile.name}`);
+        if (info) {
+          ui.log(`   ${info.model}, Samsung software ${info.firmware}`);
+          const v = judgeBeforeWizard(info);
+          if (!v.ok) await tryAnyway(v.reason);
+          if (v.ok) ui.ok(`known tablet and software: ${v.profile.name}`);
+        } else {
+          ui.log(`   couldn't read the model over USB (${mtpInfo.lastError || "no answer"}): carrying on, it's checked over adb after the setup screens`);
+        }
       }
       const clicks = steps(pad, ui);
       let ci = clicks.findIndex(([k]) => k === from);
@@ -6708,6 +6713,13 @@ $("start").onclick = async () => {
       }
       ui.say("Connecting adb");
       tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui);
+      if (!known2 && !info) {
+        const s = await new Setup(tablet, ui, {}).state(), profile = profileFor(s.model);
+        ui.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
+        if (!profile) throw new Error(`this is a ${s.model}: no setup is known for it`);
+        if (!profile.android.includes(s.android)) ui.warn(`${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
+        else ui.ok(`known tablet: ${profile.name}`);
+      }
     }
     ui.ok("adb works: USB debugging is on and this browser is allowed");
     await pad.release();

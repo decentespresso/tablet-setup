@@ -60,7 +60,8 @@ export async function mtpInfo(dev) {
     const info = { manufacturer: str(), model: str(), firmware: str(), mtpSerial: str() };
     try { await dev.transferIn(epIn, 512); } catch {}       // the response container
     return info;
-  } catch {
+  } catch (e) {
+    mtpInfo.lastError = e.message || String(e);
     return null;
   } finally {
     try { await dev.releaseInterface(iface.interfaceNumber); } catch {}

@@ -227,16 +227,30 @@ $("start").onclick = async () => {
       if (known) ui.log("   (model and software already checked over adb before the erase)");
       else {
         ui.say("Identifying the tablet");
-        if (info) ui.log(`   ${info.model}, Samsung software ${info.firmware}`);
-        const v = judgeBeforeWizard(info);
-        if (!v.ok) await tryAnyway(v.reason);
-        if (v.ok) ui.ok(`known tablet and software: ${v.profile.name}`);
+        if (info) {
+          ui.log(`   ${info.model}, Samsung software ${info.firmware}`);
+          const v = judgeBeforeWizard(info);
+          if (!v.ok) await tryAnyway(v.reason);
+          if (v.ok) ui.ok(`known tablet and software: ${v.profile.name}`);
+        } else {
+          // The computer's own phone/camera service (macOS ptpcamerad, GNOME gvfs) often holds this USB
+          // interface, so a failed read is common and says nothing about the tablet: carry on, and
+          // check the model over adb once the setup screens are done.
+          ui.log(`   couldn't read the model over USB (${mtpInfo.lastError || "no answer"}): carrying on, it's checked over adb after the setup screens`);
+        }
       }
       const clicks = clickSteps(pad, ui);
       let ci = clicks.findIndex(([k]) => k === from); if (ci < 0) ci = 0;
       for (const [, title, fn] of clicks.slice(ci)) { ui.say(title); await fn(); }
       ui.say("Connecting adb");
       tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui);
+      if (!known && !info) {
+        const s = await new Setup(tablet, ui, {}).state(), profile = profileFor(s.model);
+        ui.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
+        if (!profile) throw new Error(`this is a ${s.model}: no setup is known for it`);
+        if (!profile.android.includes(s.android)) ui.warn(`${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
+        else ui.ok(`known tablet: ${profile.name}`);
+      }
     }
     ui.ok("adb works: USB debugging is on and this browser is allowed");
     await pad.release(); pad = null;
