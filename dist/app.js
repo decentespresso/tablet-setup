@@ -5294,6 +5294,8 @@ function steps(p, ui2) {
 }
 async function connectAndAllow(p, serial, ui2) {
   let tablet = null, err = null;
+  await p.keys("home");
+  await sleep(1500);
   const pending = Tablet.connect(serial, ui2.log, { timeoutMs: 12e4 }).then((t) => tablet = t, (e) => err = e);
   for (let i = 0; i < 24 && !tablet && !err; i++) await sleep(500);
   if (!tablet && !err) {

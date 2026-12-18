@@ -86,6 +86,9 @@ export function steps(p, ui) {
 // USB mouse while it waits. Returns the Tablet.
 export async function connectAndAllow(p, serial, ui) {
   let tablet = null, err = null;
+  // The prompt's position depends on the app in front: a full-screen app (Decaid) has no navigation
+  // bar, so the prompt sits lower. On the home screen it's always where RSA_ALWAYS/RSA_ALLOW were measured.
+  await p.keys("home"); await sleep(1500);
   const pending = Tablet.connect(serial, ui.log, { timeoutMs: 120000 }).then((t) => (tablet = t), (e) => (err = e));
   // One attempt only: if the prompt were already gone, a second click could land on a settings row.
   // the prompt follows the USB change and the "charging only" notice
