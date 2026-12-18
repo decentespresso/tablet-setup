@@ -102,7 +102,9 @@ export class Pad {
         this.log(`waiting for the tablet: ${e.message || e}`);
         // A jammed USB line (timeouts, I/O or pipe errors) only clears on a fresh open.
         try { await this.dev?.close(); } catch {}
-        if (Date.now() - t0 > replugAfter && !told) { told = true; onReplug?.(); }
+        // count from when the tablet last came onto USB: a reconnect can start before it has even left
+        const since = Math.max(t0, arrived.get(this.serial) || 0);
+        if (Date.now() - since > replugAfter && !told) { told = true; onReplug?.(); }
         await sleep(4000);
       }
     }

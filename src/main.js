@@ -193,6 +193,9 @@ $("start").onclick = async () => {
     await pad.do(() => pad.wake()); await sleep(1000); await pad.do(() => pad.wake()); await sleep(2000);   // screen on
 
     let tablet = null, known = null, setupFrom = SETUP_STEPS.some(([k]) => k === from) ? from : "prepare";
+    // Read the model over USB first, before adb touches the USB device (after a failed adb try the
+    // read failed).
+    const info = await mtpInfo(pad.dev).catch(() => null);
     if (await findAdbDevice(d.serialNumber)) {
       ui.say("USB debugging is on: checking the tablet");
       tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true }).catch((e) => {
@@ -224,7 +227,6 @@ $("start").onclick = async () => {
       if (known) ui.log("   (model and software already checked over adb before the erase)");
       else {
         ui.say("Identifying the tablet");
-        const info = await mtpInfo(pad.dev);
         if (info) ui.log(`   ${info.model}, Samsung software ${info.firmware}`);
         const v = judgeBeforeWizard(info);
         if (!v.ok) await tryAnyway(v.reason);

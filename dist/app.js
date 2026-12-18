@@ -113,7 +113,8 @@ var Pad = class {
           await this.dev?.close();
         } catch {
         }
-        if (Date.now() - t0 > replugAfter && !told) {
+        const since = Math.max(t0, arrived.get(this.serial) || 0);
+        if (Date.now() - since > replugAfter && !told) {
           told = true;
           onReplug?.();
         }
@@ -6182,9 +6183,36 @@ var Setup = class {
       const [x1, y1, , y2] = bounds(items[slot].n);
       await this.drag(...centre(items[names2.indexOf(name)].n), x1 + 10, y1 + y2 >> 1);
     }
-    const names = this.drawerItems(await dump(this.t)).map((i) => i.t);
+    const names = this.drawerItems(await this.openAppList() || await dump(this.t)).map((i) => i.t);
     this.ui.log(`   app list: ${names.join(", ")}`);
     return names[0] === "Decaid" && names[1] === "Decent Help" && !names.includes("Pending\u2026");
+  }
+  // Decaid or Decent Help icons on the home screen that aren't where they were put (a reorder drag in
+  // the app list can drop a second copy on the home screen): remove them.
+  async removeStrays() {
+    for (let i = 0; i < 4; i++) {
+      await this.goHome();
+      await sleep(800);
+      const seen = /* @__PURE__ */ new Set();
+      const stray = this.homeItems(await dump(this.t)).find((n) => {
+        const name = appName(n), want = POSITIONS[name];
+        if (!want) return false;
+        const [x, y] = centre(n), far = Math.abs(x - want[0]) > 60 || Math.abs(y - want[1]) > 60;
+        if (!far && !seen.has(name)) {
+          seen.add(name);
+          return false;
+        }
+        return far;
+      });
+      if (!stray) return;
+      await longPress(this.t, ...centre(stray), 1200);
+      if (await tapMenu(this.t, await dump(this.t), "Remove", "Remove from Home")) this.ui.log(`   - removed a stray ${appName(stray)} icon`);
+      else {
+        await this.run_("input keyevent BACK");
+        await sleep(800);
+        return;
+      }
+    }
   }
   async home() {
     this.ui.log("   clearing the home screen and dock");
@@ -6192,6 +6220,7 @@ var Setup = class {
     for (const [name, [x, y]] of Object.entries(POSITIONS)) await this.dragFromAppList(name, x, y);
     await this.tidyPages();
     const drawerOk = await this.tidyDrawer();
+    await this.removeStrays();
     await this.goHome();
     await sleep(1e3);
     const doc = await dump(this.t);
@@ -6590,6 +6619,7 @@ $("start").onclick = async () => {
     await pad.do(() => pad.wake());
     await sleep(2e3);
     let tablet = null, known2 = null, setupFrom = SETUP_STEPS.some(([k]) => k === from) ? from : "prepare";
+    const info = await mtpInfo(pad.dev).catch(() => null);
     if (await findAdbDevice(d.serialNumber)) {
       ui.say("USB debugging is on: checking the tablet");
       tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true }).catch((e) => {
@@ -6625,7 +6655,6 @@ $("start").onclick = async () => {
       if (known2) ui.log("   (model and software already checked over adb before the erase)");
       else {
         ui.say("Identifying the tablet");
-        const info = await mtpInfo(pad.dev);
         if (info) ui.log(`   ${info.model}, Samsung software ${info.firmware}`);
         const v = judgeBeforeWizard(info);
         if (!v.ok) await tryAnyway(v.reason);
