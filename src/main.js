@@ -135,7 +135,8 @@ for (const id of ["osupdate", "forget"]) { const v = localStorage.getItem("opt-"
 const SETUP_STEPS = new Setup(null, ui, {}).steps.map(([k, t]) => [k, t]);
 if (dev) {
   $("fromrow").hidden = false;
-  const names = [...clickSteps(null, ui).map(([k, t]) => [k, t]), ...SETUP_STEPS];
+  // setup steps get an "s:" prefix: two names (settings, wifi) are both a setup screen and an adb step
+  const names = [...clickSteps(null, ui).map(([k, t]) => [k, t]), ...SETUP_STEPS.map(([k, t]) => ["s:" + k, t])];
   $("from").innerHTML = names.map(([k, t]) => `<option value="${k}">${k}: ${t}</option>`).join("");
 }
 
@@ -193,7 +194,7 @@ $("start").onclick = async () => {
     pad.startKeepAwake();
     await pad.do(() => pad.wake()); await sleep(1000); await pad.do(() => pad.wake()); await sleep(2000);   // screen on
 
-    let tablet = null, known = null, setupFrom = SETUP_STEPS.some(([k]) => k === from) ? from : "prepare";
+    let tablet = null, known = null, setupFrom = from?.startsWith("s:") ? from.slice(2) : "prepare";
     // Read the model over USB first, before adb touches the USB device (after a failed adb try the
     // read failed).
     const info = await mtpInfo(pad.dev).catch(() => null);

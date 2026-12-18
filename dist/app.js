@@ -6606,7 +6606,7 @@ for (const id of ["osupdate", "forget"]) {
 var SETUP_STEPS = new Setup(null, ui, {}).steps.map(([k, t]) => [k, t]);
 if (dev) {
   $("fromrow").hidden = false;
-  const names = [...steps(null, ui).map(([k, t]) => [k, t]), ...SETUP_STEPS];
+  const names = [...steps(null, ui).map(([k, t]) => [k, t]), ...SETUP_STEPS.map(([k, t]) => ["s:" + k, t])];
   $("from").innerHTML = names.map(([k, t]) => `<option value="${k}">${k}: ${t}</option>`).join("");
 }
 async function wifiDetails() {
@@ -6681,7 +6681,7 @@ $("start").onclick = async () => {
     await sleep(1e3);
     await pad.do(() => pad.wake());
     await sleep(2e3);
-    let tablet = null, known2 = null, setupFrom = SETUP_STEPS.some(([k]) => k === from) ? from : "prepare";
+    let tablet = null, known2 = null, setupFrom = from?.startsWith("s:") ? from.slice(2) : "prepare";
     const info = await mtpInfo(pad.dev).catch(() => null);
     if (await findAdbDevice(d.serialNumber)) {
       ui.say("USB debugging is on: checking the tablet");
