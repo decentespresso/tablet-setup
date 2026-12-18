@@ -38,8 +38,12 @@ function keyCode(k) {
   throw new Error("unknown key " + k);
 }
 var Pad = class {
-  constructor(log) {
+  // onReplug: the tablet won't take the USB keyboard back (it happens after a USB jam): ask the
+  // person to unplug it and plug it back in. onBack: it's back, take the request down.
+  constructor(log, { onReplug, onBack } = {}) {
     this.log = log;
+    this.onReplug = onReplug;
+    this.onBack = onBack;
     this.dev = null;
     this.serial = null;
     this.quietUntil = 0;
@@ -80,7 +84,8 @@ var Pad = class {
     return devs.find((d) => d.vendorId === SAMSUNG && (!this.serial || d.serialNumber === this.serial));
   }
   // Wait for the tablet and register the keyboard again (after it re-enumerates).
-  async connect({ replugAfter = 3e4, onReplug } = {}) {
+  // Every reconnect, also the one in the middle of a step, asks for a replug if it takes too long.
+  async connect({ replugAfter = 3e4, onReplug = this.onReplug } = {}) {
     const t0 = Date.now();
     let told = false;
     for (; ; ) {
@@ -88,14 +93,16 @@ var Pad = class {
         const d = await this.find();
         if (!d) throw new Error("not on USB");
         await this.attach(d);
+        if (told) {
+          this.log("   the tablet takes the USB keyboard again");
+          this.onBack?.();
+        }
         return;
       } catch (e) {
         this.log(`waiting for the tablet: ${e.message || e}`);
-        if (/didn't answer/.test(e.message)) {
-          try {
-            await this.dev?.close();
-          } catch {
-          }
+        try {
+          await this.dev?.close();
+        } catch {
         }
         if (Date.now() - t0 > replugAfter && !told) {
           told = true;
@@ -6359,7 +6366,7 @@ var ui = {
     warnings.push(msg);
   },
   replug() {
-    banner("Unplug the tablet and plug it back in");
+    banner("The tablet stopped answering over USB. Unplug the tablet's cable and plug it back in: the page carries on by itself.");
     ui.log("!! the tablet refuses the USB keyboard: unplug it and plug it back in");
   },
   replugDone() {
@@ -6419,7 +6426,7 @@ async function waitForReset(pad, serial) {
   for (let i = 0; i < 300 && !await present(); i++) await sleep(2e3);
   ui.log("   back on USB: waiting for the first setup screen");
   await sleep(7e4);
-  await pad.connect({ onReplug: ui.replug });
+  await pad.connect();
   banner(null);
   pad.startKeepAwake();
 }
@@ -6560,8 +6567,8 @@ $("start").onclick = async () => {
         return r.arrayBuffer();
       }).then((b) => new Uint8Array(b))
     ]);
-    pad = new Pad(ui.log);
-    await pad.connect({ onReplug: ui.replug });
+    pad = new Pad(ui.log, { onReplug: ui.replug, onBack: ui.replugDone });
+    await pad.connect();
     banner(null);
     pad.startKeepAwake();
     await pad.do(() => pad.wake());

@@ -37,8 +37,11 @@ function keyCode(k) {
 }
 
 export class Pad {
-  constructor(log) {
+  // onReplug: the tablet won't take the USB keyboard back (it happens after a USB jam): ask the
+  // person to unplug it and plug it back in. onBack: it's back, take the request down.
+  constructor(log, { onReplug, onBack } = {}) {
     this.log = log;
+    this.onReplug = onReplug; this.onBack = onBack;
     this.dev = null;
     this.serial = null;
     this.quietUntil = 0;
@@ -76,17 +79,20 @@ export class Pad {
   }
 
   // Wait for the tablet and register the keyboard again (after it re-enumerates).
-  async connect({ replugAfter = 30000, onReplug } = {}) {
+  // Every reconnect, also the one in the middle of a step, asks for a replug if it takes too long.
+  async connect({ replugAfter = 30000, onReplug = this.onReplug } = {}) {
     const t0 = Date.now(); let told = false;
     for (;;) {
       try {
         const d = await this.find();
         if (!d) throw new Error("not on USB");
         await this.attach(d);
+        if (told) { this.log("   the tablet takes the USB keyboard again"); this.onBack?.(); }
         return;
       } catch (e) {
         this.log(`waiting for the tablet: ${e.message || e}`);
-        if (/didn't answer/.test(e.message)) { try { await this.dev?.close(); } catch {} }
+        // A jammed USB line (timeouts, I/O or pipe errors) only clears on a fresh open.
+        try { await this.dev?.close(); } catch {}
         if (Date.now() - t0 > replugAfter && !told) { told = true; onReplug?.(); }
         await sleep(4000);
       }

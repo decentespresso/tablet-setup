@@ -29,7 +29,10 @@ const ui = {
   say(title) { ui.log(`== ${title}`); $("status").textContent = title; },
   ok(msg) { ui.log(`   ✓ ${msg}`); },
   warn(msg) { ui.log(`   ! ${msg}`); warnings.push(msg); },
-  replug() { banner("Unplug the tablet and plug it back in"); ui.log("!! the tablet refuses the USB keyboard: unplug it and plug it back in"); },
+  replug() {
+    banner("The tablet stopped answering over USB. Unplug the tablet's cable and plug it back in: the page carries on by itself.");
+    ui.log("!! the tablet refuses the USB keyboard: unplug it and plug it back in");
+  },
   replugDone() { banner(null); },
   stuck(msg) { banner(msg); ui.log("!! " + msg); },
   // Remember the Wi-Fi networks the tablet saw, for the Wi-Fi name list next time.
@@ -69,7 +72,7 @@ async function waitForReset(pad, serial) {
   for (let i = 0; i < 300 && !(await present()); i++) await sleep(2000);
   ui.log("   back on USB: waiting for the first setup screen");
   await sleep(70000);
-  await pad.connect({ onReplug: ui.replug }); banner(null);
+  await pad.connect(); banner(null);
   pad.startKeepAwake();
 }
 
@@ -177,8 +180,8 @@ $("start").onclick = async () => {
       fetchDecaid(DECAID_BASE, ui.log),
       fetch(HELP_APK).then((r) => { if (!r.ok) throw new Error("Decent Help app not found"); return r.arrayBuffer(); }).then((b) => new Uint8Array(b)),
     ]);
-    pad = new Pad(ui.log);
-    await pad.connect({ onReplug: ui.replug }); banner(null);
+    pad = new Pad(ui.log, { onReplug: ui.replug, onBack: ui.replugDone });
+    await pad.connect(); banner(null);
     pad.startKeepAwake();
     await pad.do(() => pad.wake()); await sleep(1000); await pad.do(() => pad.wake()); await sleep(2000);   // screen on
 
