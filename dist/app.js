@@ -5250,12 +5250,11 @@ var LEFT_PANE = [220, 640];
 var RIGHT_PANE = [1300, 700];
 var PANE_GAP = [800, 300];
 var LAST_LEFT_ROW = [220, 1040];
-var SOFTWARE_INFO = [1044, 794];
+var SOFTWARE_INFO = [1044, 700];
 var BUILD_NUMBER = [989, 675];
-var DIALOG_OK = [1506, 1049];
 var STAY_AWAKE = [1786, 668];
 var DEV_SCROLL = 14;
-var USB_DEBUG_ROW = [1004, 821];
+var USB_DEBUG_ROW = [1004, 800];
 function steps(p, ui2) {
   const wait = async (s, why) => {
     if (why) ui2.log(`  waiting ${s}s ${why}`);
@@ -5352,11 +5351,13 @@ function steps(p, ui2) {
       await wait(3);
       await p.click(LAST_LEFT_ROW);
       await wait(3);
+      await p.wheel(RIGHT_PANE, -40);
+      await wait(3);
       await p.click(SOFTWARE_INFO);
       await wait(3);
       await p.click(BUILD_NUMBER, { times: 8, gap: 450 });
       await wait(2);
-      await p.click(DIALOG_OK);
+      await k("tab tab enter");
       await wait(3);
     }],
     ["usb_debugging", "Developer options: Stay awake on, USB debugging on", async () => {
@@ -5370,7 +5371,7 @@ function steps(p, ui2) {
       await wait(4);
       await p.click(USB_DEBUG_ROW);
       await wait(3);
-      await p.click(DIALOG_OK);
+      await k("tab tab enter");
       await wait(3);
     }]
   ];

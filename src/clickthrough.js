@@ -1,14 +1,17 @@
 // Samsung's setup wizard (USB keyboard), then Developer options and USB debugging (USB mouse: port of
 // clickthrough.py). Nothing can see the screen at this point, so every step is keys or a click at a
-// position measured on a fresh SM-X210 (landscape 1920x1200), then a generous wait.
+// position measured on an SM-X210 (landscape 1920x1200, Android 15 and 16), then a generous wait.
 import { sleep } from "./aoa.js";
 import { Tablet, findAdbDevice } from "./adb.js";
 
 const LEFT_PANE = [220, 640], RIGHT_PANE = [1300, 700], PANE_GAP = [800, 300];
 const LAST_LEFT_ROW = [220, 1040];
-const SOFTWARE_INFO = [1044, 794], BUILD_NUMBER = [989, 675];
-const DIALOG_OK = [1506, 1049];
-const STAY_AWAKE = [1786, 668], DEV_SCROLL = 14, USB_DEBUG_ROW = [1004, 821];
+// SOFTWARE_INFO: with About tablet scrolled to the bottom (its rows above move: tablet name, phone
+// rows). USB_DEBUG_ROW: 800 hits the row on Android 16 (centre ~815) and Android 15 (~770).
+const SOFTWARE_INFO = [1044, 700], BUILD_NUMBER = [989, 675];
+const STAY_AWAKE = [1786, 668], DEV_SCROLL = 14, USB_DEBUG_ROW = [1004, 800];
+// The "Allow development settings?" and "Allow USB debugging?" pop-ups sit next to the row, in a
+// different place on each Android version: Tab Tab Enter is OK on both (Tab: Cancel, Tab: OK).
 
 export function steps(p, ui) {
   const wait = async (s, why) => { if (why) ui.log(`  waiting ${s}s ${why}`); await sleep(s * 1000); };
@@ -97,9 +100,10 @@ export function steps(p, ui) {
       await p.click(PANE_GAP); await wait(2);            // closes the "Show multiple apps together" hint
       await p.wheel(LEFT_PANE, -40); await wait(3);      // left list to the bottom: its last rows sit still
       await p.click(LAST_LEFT_ROW); await wait(3);       // About tablet
+      await p.wheel(RIGHT_PANE, -40); await wait(3);     // About tablet to the bottom
       await p.click(SOFTWARE_INFO); await wait(3);
       await p.click(BUILD_NUMBER, { times: 8, gap: 450 }); await wait(2);
-      await p.click(DIALOG_OK); await wait(3);           // "Allow development settings?"
+      await k("tab tab enter"); await wait(3);           // "Allow development settings?": OK
     }],
     ["usb_debugging", "Developer options: Stay awake on, USB debugging on", async () => {
       await p.wheel(LEFT_PANE, -40); await wait(3);      // Developer options is now the last row
@@ -107,7 +111,7 @@ export function steps(p, ui) {
       await p.click(STAY_AWAKE); await wait(2);
       await p.wheel(RIGHT_PANE, -DEV_SCROLL); await wait(4);
       await p.click(USB_DEBUG_ROW); await wait(3);
-      await p.click(DIALOG_OK); await wait(3);
+      await k("tab tab enter"); await wait(3);           // "Allow USB debugging?": OK
     }],
   ];
 }
