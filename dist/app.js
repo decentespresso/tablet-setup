@@ -5229,33 +5229,33 @@ function steps(p, ui2) {
       await k("up*40 shift+tab enter");
       await wait(4);
       await k("tab tab enter");
-      await wait(6, "for the terms page");
+      await wait(12, "for the terms page");
     }],
     ["terms", "For your review: licence and privacy ticked, Agree", async () => {
       await k("space tab tab space");
       await wait(1);
       await k("tab*5 enter");
-      await wait(14, "for Easy setup");
+      await wait(20, "for Easy setup");
     }],
     ["easy_setup", "Easy setup with another device: Set up manually", async () => {
       await k("tab*3 enter");
-      await wait(12, "for the Wi-Fi list");
+      await wait(20, "for the Wi-Fi list");
     }],
     ["wifi", "Wi-Fi: Skip (joined later over adb)", async () => {
       await k("shift+tab shift+tab enter");
       await wait(4);
       await k("tab enter");
-      await wait(9, "for Date & time");
+      await wait(20, "for Date & time");
     }],
     ["date_time", "Date & time: Next", async () => {
       await k("shift+tab shift+tab enter");
-      await wait(9, "for Protect your tablet");
+      await wait(20, "for Protect your tablet");
     }],
     ["protect", "Protect your tablet: Skip, Skip anyway", async () => {
       await k("shift+tab shift+tab enter");
       await wait(4);
       await k("tab enter");
-      await wait(10, "for Google services");
+      await wait(20, "for Google services");
     }],
     ["google", "Google services: More, More, Accept", async () => {
       await k("shift+tab*3 enter");
@@ -5263,13 +5263,13 @@ function steps(p, ui2) {
       await k("enter");
       await wait(4);
       await k("enter");
-      await wait(10, "for Samsung services");
+      await wait(20, "for Samsung services");
     }],
     ["samsung", "Samsung services: Auto Blocker off (it blocks USB commands), extras off, Agree", async () => {
       await k("space tab space tab space");
       await wait(2);
       await k("tab enter");
-      await wait(10, "for Display mode");
+      await wait(20, "for Display mode");
     }],
     ["display", "Display mode: Light, Next", async () => {
       await k("shift+tab shift+tab enter");
@@ -6589,7 +6589,7 @@ $("start").onclick = async () => {
     await sleep(1e3);
     await pad.do(() => pad.wake());
     await sleep(2e3);
-    let tablet = null, setupFrom = SETUP_STEPS.some(([k]) => k === from) ? from : "prepare";
+    let tablet = null, known2 = null, setupFrom = SETUP_STEPS.some(([k]) => k === from) ? from : "prepare";
     if (await findAdbDevice(d.serialNumber)) {
       ui.say("USB debugging is on: checking the tablet");
       tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true }).catch((e) => {
@@ -6605,6 +6605,7 @@ $("start").onclick = async () => {
       if (!profile.android.includes(s.android))
         await tryAnyway(`${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
       ui.ok(`known tablet: ${profile.name}`);
+      known2 = profile;
       if (s.setUp && from === "welcome") {
         const c = await choose("This tablet has already been set up.", [["erase", "Erase it and set it up again"], ["reapply", "Set it up again without erasing"], ["cancel", "Cancel"]]);
         if (c === "cancel") throw new Error("cancelled");
@@ -6621,12 +6622,15 @@ $("start").onclick = async () => {
       }
     }
     if (!tablet) {
-      ui.say("Identifying the tablet");
-      const info = await mtpInfo(pad.dev);
-      if (info) ui.log(`   ${info.model}, Samsung software ${info.firmware}`);
-      const v = judgeBeforeWizard(info);
-      if (!v.ok) await tryAnyway(v.reason);
-      if (v.ok) ui.ok(`known tablet and software: ${v.profile.name}`);
+      if (known2) ui.log("   (model and software already checked over adb before the erase)");
+      else {
+        ui.say("Identifying the tablet");
+        const info = await mtpInfo(pad.dev);
+        if (info) ui.log(`   ${info.model}, Samsung software ${info.firmware}`);
+        const v = judgeBeforeWizard(info);
+        if (!v.ok) await tryAnyway(v.reason);
+        if (v.ok) ui.ok(`known tablet and software: ${v.profile.name}`);
+      }
       const clicks = steps(pad, ui);
       let ci = clicks.findIndex(([k]) => k === from);
       if (ci < 0) ci = 0;

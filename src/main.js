@@ -192,7 +192,7 @@ $("start").onclick = async () => {
     pad.startKeepAwake();
     await pad.do(() => pad.wake()); await sleep(1000); await pad.do(() => pad.wake()); await sleep(2000);   // screen on
 
-    let tablet = null, setupFrom = SETUP_STEPS.some(([k]) => k === from) ? from : "prepare";
+    let tablet = null, known = null, setupFrom = SETUP_STEPS.some(([k]) => k === from) ? from : "prepare";
     if (await findAdbDevice(d.serialNumber)) {
       ui.say("USB debugging is on: checking the tablet");
       tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true }).catch((e) => {
@@ -206,7 +206,7 @@ $("start").onclick = async () => {
       if (!profile) throw new Error(`this is a ${s.model}: no setup is known for it`);
       if (!profile.android.includes(s.android))
         await tryAnyway(`${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
-      ui.ok(`known tablet: ${profile.name}`);
+      ui.ok(`known tablet: ${profile.name}`); known = profile;
       if (s.setUp && from === "welcome") {
         const c = await choose("This tablet has already been set up.", [["erase", "Erase it and set it up again"], ["reapply", "Set it up again without erasing"], ["cancel", "Cancel"]]);
         if (c === "cancel") throw new Error("cancelled");
@@ -221,12 +221,15 @@ $("start").onclick = async () => {
       }
     }
     if (!tablet) {
-      ui.say("Identifying the tablet");
-      const info = await mtpInfo(pad.dev);
-      if (info) ui.log(`   ${info.model}, Samsung software ${info.firmware}`);
-      const v = judgeBeforeWizard(info);
-      if (!v.ok) await tryAnyway(v.reason);
-      if (v.ok) ui.ok(`known tablet and software: ${v.profile.name}`);
+      if (known) ui.log("   (model and software already checked over adb before the erase)");
+      else {
+        ui.say("Identifying the tablet");
+        const info = await mtpInfo(pad.dev);
+        if (info) ui.log(`   ${info.model}, Samsung software ${info.firmware}`);
+        const v = judgeBeforeWizard(info);
+        if (!v.ok) await tryAnyway(v.reason);
+        if (v.ok) ui.ok(`known tablet and software: ${v.profile.name}`);
+      }
       const clicks = clickSteps(pad, ui);
       let ci = clicks.findIndex(([k]) => k === from); if (ci < 0) ci = 0;
       for (const [, title, fn] of clicks.slice(ci)) { ui.say(title); await fn(); }

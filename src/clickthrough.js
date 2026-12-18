@@ -19,6 +19,9 @@ export function steps(p, ui) {
   // bottom-right button (Next / Skip / More), so Shift+Tab is used to reach it whatever the list
   // above holds (Wi-Fi networks); and the language list is walked from its top, so where it starts
   // doesn't matter.
+  // Screens can take a while to appear (Protect your tablet once took over 9 s): keys sent before a
+  // screen is up go to the old one, and every later step lands on the wrong screen. So the waits
+  // between screens are generous.
   const k = (spec) => p.keys(...spec.split(" ").flatMap((t) => { const [n, c] = t.split("*"); return Array(Number(c || 1)).fill(n); }));
   return [
     ["welcome", "First page: language English (United States), then Start", async () => {
@@ -27,34 +30,34 @@ export function steps(p, ui) {
       await k("tab enter"); await wait(2);
       await k("up*40 down*23 enter"); await wait(1);
       await k("up*40 shift+tab enter"); await wait(4);
-      await k("tab tab enter"); await wait(6, "for the terms page");     // language box, Start
+      await k("tab tab enter"); await wait(12, "for the terms page");     // language box, Start
     }],
     ["terms", "For your review: licence and privacy ticked, Agree", async () => {
       // the licence row has the focus; each row is row + its arrow, so Tab Tab to the next row
       await k("space tab tab space"); await wait(1);
-      await k("tab*5 enter"); await wait(14, "for Easy setup");
+      await k("tab*5 enter"); await wait(20, "for Easy setup");
     }],
     ["easy_setup", "Easy setup with another device: Set up manually", async () => {
-      await k("tab*3 enter"); await wait(12, "for the Wi-Fi list");
+      await k("tab*3 enter"); await wait(20, "for the Wi-Fi list");
     }],
     ["wifi", "Wi-Fi: Skip (joined later over adb)", async () => {
       await k("shift+tab shift+tab enter"); await wait(4);
-      await k("tab enter"); await wait(9, "for Date & time");            // "Skip Wi-Fi setup?" Skip
+      await k("tab enter"); await wait(20, "for Date & time");            // "Skip Wi-Fi setup?" Skip
     }],
-    ["date_time", "Date & time: Next", async () => { await k("shift+tab shift+tab enter"); await wait(9, "for Protect your tablet"); }],
+    ["date_time", "Date & time: Next", async () => { await k("shift+tab shift+tab enter"); await wait(20, "for Protect your tablet"); }],
     ["protect", "Protect your tablet: Skip, Skip anyway", async () => {
       await k("shift+tab shift+tab enter"); await wait(4);
-      await k("tab enter"); await wait(10, "for Google services");
+      await k("tab enter"); await wait(20, "for Google services");
     }],
     ["google", "Google services: More, More, Accept", async () => {
       // three stops here: the left text holds a Privacy Policy link
       await k("shift+tab*3 enter"); await wait(4);
       await k("enter"); await wait(4);
-      await k("enter"); await wait(10, "for Samsung services");
+      await k("enter"); await wait(20, "for Samsung services");
     }],
     ["samsung", "Samsung services: Auto Blocker off (it blocks USB commands), extras off, Agree", async () => {
       await k("space tab space tab space"); await wait(2);              // the three cards, top one has the focus
-      await k("tab enter"); await wait(10, "for Display mode");
+      await k("tab enter"); await wait(20, "for Display mode");
     }],
     ["display", "Display mode: Light, Next", async () => { await k("shift+tab shift+tab enter"); await wait(22, "for 'You're all set up'"); }],
     ["done", "You're all set up: Home (the tablet drops off USB and comes back)", async () => {
