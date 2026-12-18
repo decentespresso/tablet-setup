@@ -30,6 +30,8 @@ var STEP = 4;
 var PAUSE = 12;
 var arrived = /* @__PURE__ */ new Map();
 navigator.usb?.addEventListener("connect", (e) => arrived.set(e.device.serialNumber, Date.now()));
+var changed = /* @__PURE__ */ new Map();
+for (const ev of ["connect", "disconnect"]) navigator.usb?.addEventListener(ev, (e) => changed.set(e.device.serialNumber, Date.now()));
 var SETTLE = 2e4;
 var LONG = 6e4;
 var within = (ms, p, msg) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(msg)), ms))]);
@@ -131,13 +133,19 @@ var Pad = class {
       }
     }
   }
-  // Wait (up to maxMs) until the tablet has come onto USB again after time t: after Home on the
-  // last setup screen it drops off a few seconds late, and a reconnect before that drop lands the
-  // next step's clicks on a tablet that is about to leave.
-  async waitForReturn(t, maxMs = 6e4) {
+  // Wait (up to maxMs) until the tablet has stayed on USB, without leaving or coming back, for
+  // quietMs. After Home on the last setup screen it can drop off USB twice, about 20 s apart: a
+  // reconnect between the two drops was cut by the second one and jammed the tablet's USB
+  // (2026-12-19, Linux, SM-X210).
+  async waitForQuietUsb(quietMs = 3e4, maxMs = 12e4) {
     const t0 = Date.now();
-    while ((arrived.get(this.serial) || 0) <= t && Date.now() - t0 < maxMs) await sleep(1e3);
-    return (arrived.get(this.serial) || 0) > t;
+    for (; ; ) {
+      const on = !!await this.find();
+      const last = Math.max(changed.get(this.serial) || 0, t0 - quietMs);
+      if (on && Date.now() - last >= quietMs) return true;
+      if (Date.now() - t0 > maxMs) return false;
+      await sleep(1e3);
+    }
   }
   async reconnect(opts) {
     try {
@@ -5345,12 +5353,13 @@ function steps(p, ui2) {
       await wait(22, "for 'You're all set up'");
     }],
     ["done", "You're all set up: Home (the tablet drops off USB and comes back)", async () => {
-      p.quiet(2e4);
-      const t = Date.now();
+      p.quiet(18e4);
       await k("tab tab enter");
-      await wait(20, "for the tablet to come back on USB");
-      if (!await p.waitForReturn(t, 4e4)) ui2.log("   (the tablet didn't leave USB: carrying on)");
+      await wait(20, "for the tablet to drop off USB and come back");
+      ui2.log("   waiting until the tablet has stayed on USB for 30s");
+      if (!await p.waitForQuietUsb()) ui2.log("   (the tablet keeps leaving USB: carrying on)");
       await p.reconnect({ onReplug: ui2.replug });
+      p.quiet(0);
       ui2.replugDone();
     }],
     ["settings", "Settings: About tablet > Software information > Build number x8", async () => {

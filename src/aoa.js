@@ -30,6 +30,9 @@ const GAIN = 2.0414, STEP = 4, PAUSE = 12;
 // can jam its keyboard until it's unplugged.
 const arrived = new Map();
 navigator.usb?.addEventListener("connect", (e) => arrived.set(e.device.serialNumber, Date.now()));
+// When each tablet last came onto USB or left it.
+const changed = new Map();
+for (const ev of ["connect", "disconnect"]) navigator.usb?.addEventListener(ev, (e) => changed.set(e.device.serialNumber, Date.now()));
 const SETTLE = 20000;
 const LONG = 60000;      // time allowed for opening the tablet and registering the keyboard
 
@@ -121,13 +124,19 @@ export class Pad {
     }
   }
 
-  // Wait (up to maxMs) until the tablet has come onto USB again after time t: after Home on the
-  // last setup screen it drops off a few seconds late, and a reconnect before that drop lands the
-  // next step's clicks on a tablet that is about to leave.
-  async waitForReturn(t, maxMs = 60000) {
+  // Wait (up to maxMs) until the tablet has stayed on USB, without leaving or coming back, for
+  // quietMs. After Home on the last setup screen it can drop off USB twice, about 20 s apart: a
+  // reconnect between the two drops was cut by the second one and jammed the tablet's USB
+  // (2026-12-19, Linux, SM-X210).
+  async waitForQuietUsb(quietMs = 30000, maxMs = 120000) {
     const t0 = Date.now();
-    while ((arrived.get(this.serial) || 0) <= t && Date.now() - t0 < maxMs) await sleep(1000);
-    return (arrived.get(this.serial) || 0) > t;
+    for (;;) {
+      const on = !!(await this.find());
+      const last = Math.max(changed.get(this.serial) || 0, t0 - quietMs);
+      if (on && Date.now() - last >= quietMs) return true;
+      if (Date.now() - t0 > maxMs) return false;
+      await sleep(1000);
+    }
   }
 
   async reconnect(opts) {

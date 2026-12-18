@@ -90,12 +90,13 @@ export function steps(p, ui) {
     }],
     ["display", "Display mode: Light, Next", async () => { await k("shift+tab shift+tab enter"); await wait(22, "for 'You're all set up'"); }],
     ["done", "You're all set up: Home (the tablet drops off USB and comes back)", async () => {
-      p.quiet(20000);
-      const t = Date.now();
+      p.quiet(180000);                                                   // no keep-awake taps while USB comes and goes
       await k("tab tab enter");                                          // the picture, then Home
-      await wait(20, "for the tablet to come back on USB");
-      if (!(await p.waitForReturn(t, 40000))) ui.log("   (the tablet didn't leave USB: carrying on)");
+      await wait(20, "for the tablet to drop off USB and come back");
+      ui.log("   waiting until the tablet has stayed on USB for 30s");
+      if (!(await p.waitForQuietUsb())) ui.log("   (the tablet keeps leaving USB: carrying on)");
       await p.reconnect({ onReplug: ui.replug });
+      p.quiet(0);
       ui.replugDone();
     }],
     ["settings", "Settings: About tablet > Software information > Build number x8", async () => {
