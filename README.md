@@ -24,8 +24,11 @@ Other tablets are refused, because each model and each Samsung software version 
 ## How it works
 
 1. **Identify:** before anything else, the page reads the tablet's model and Samsung software over USB (MTP), and refuses a tablet it has no profile for.
-2. **Erase:** if the tablet has already been set up, the page offers to factory-reset it first.
-3. **Setup screens:** the page registers a USB keyboard and mouse on the tablet (Android Open Accessory 2) and clicks through Samsung's first-start screens at measured positions. Then it turns on USB debugging (`src/aoa.js`, `src/clickthrough.js`).
+2. **Erase:** if the tablet has already been set up, the page offers to factory-reset it first. For customers, a reset on
+   the tablet itself works better (Settings > General management > Reset > Factory data reset, with the cable unplugged,
+   then plug it in on the first setup screen): plugging in a tablet that has finished booting is the cleanest start. The tablet's
+   USB can jam when the page talks to it while it boots after the page's own erase.
+3. **Setup screens:** the page registers a USB keyboard and mouse on the tablet (Android Open Accessory 2) and answers Samsung's first-start screens with keys (Tab, Enter, arrows), which work whatever language the tablet starts in. Then it turns on USB debugging, which still uses mouse clicks at measured positions (`src/aoa.js`, `src/clickthrough.js`).
 4. **Setup steps:** it allows USB debugging for itself and uses adb from the browser ([Tango](https://github.com/yume-chan/ya-webadb)) to run the steps: Wi-Fi, Samsung update, app removal, Decaid, Decent Help, settings, Chrome's first run, home screen (`src/adb.js`, `src/setup.js`, `src/ui.js`).
 
 - **Decaid:** the latest Decaid release comes through Decent's mirror at fast.decentespresso.com, because GitHub's download server doesn't let web pages read its files. Its SHA-256 checksum is checked against the release.
@@ -46,6 +49,6 @@ python3 dev-server.py    # http://127.0.0.1:8790/   add ?dev for a "start at ste
 - **Test server:** `dev-server.py` passes Decaid's release files through from GitHub. If there's a `wifi.conf` next to it (`WIFI_SSID=`, `WIFI_PASS=`, never committed), it uses that Wi-Fi when none is typed in.
 - **Mac adb server:** stop it first (`adb kill-server`). If it runs, it holds the tablet and Chrome can't use it. `adb devices` starts it again.
 - **Device picker:** the first time, a person must pick the tablet in Chrome's list. Chrome closes that list by itself when a browser extension is driving the tab.
-- **Jammed USB:** the tablet's USB can jam right after USB debugging is switched on. The page gives up on any USB request after 5 seconds and asks for a replug. If that isn't enough, restart the tablet.
+- **Jammed USB:** the tablet's USB can jam: it then refuses every USB request, and only unplugging it clears that (a USB reset from the browser doesn't). It happened when the page talked to the tablet within seconds of it coming back onto USB (while booting after an erase or a restart), and after reloading the page mid-adb. So the page leaves the tablet alone for 20 s after it arrives on USB (a minute after an erase), gives up on any USB request after 5 seconds, and asks for a replug if the tablet still refuses after 30 s. The page carries on by itself after the replug.
 
 Licence: GPL-3.0.
