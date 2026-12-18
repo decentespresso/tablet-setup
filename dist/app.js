@@ -5774,8 +5774,13 @@ var Setup = class {
       await this.run_("wm dismiss-keyguard");
       await this.run_(`am start -n '${OPEN}'`);
       await sleep(3e3);
-      for (let i = 0; i < 5; i++) {
-        if (await tapText(this.t, await screen(this.t), "Download and install")) return true;
+      for (let i = 0; i < 8; i++) {
+        const nodes = await screen(this.t);
+        if (await tapText(this.t, nodes, "Download and install")) return true;
+        if (nodes.some((n) => /software update is available/i.test(n.text)) && await tapText(this.t, nodes, "Open")) {
+          await sleep(3e3);
+          continue;
+        }
         await sleep(2e3);
       }
       return false;

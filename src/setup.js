@@ -221,7 +221,13 @@ export class Setup {
     const openPage = async () => {
       await this.run_("input keyevent WAKEUP"); await this.run_("wm dismiss-keyguard");
       await this.run_(`am start -n '${OPEN}'`); await sleep(3000);
-      for (let i = 0; i < 5; i++) { if (await tapText(this.t, await screen(this.t), "Download and install")) return true; await sleep(2000); }
+      for (let i = 0; i < 8; i++) {
+        const nodes = await screen(this.t);
+        if (await tapText(this.t, nodes, "Download and install")) return true;
+        // after an update's restart Settings may first say "Software update is available": Later | Open
+        if (nodes.some((n) => /software update is available/i.test(n.text)) && (await tapText(this.t, nodes, "Open"))) { await sleep(3000); continue; }
+        await sleep(2000);
+      }
       return false;
     };
     const start = Date.now(); let installs = 0, last = "", lastCheck = Date.now();
