@@ -34,6 +34,11 @@ export function steps(p, ui) {
     ["welcome", "First page: language English (United States), then Start", async () => {
       // Tab = the language box, Enter opens the list; Up x40 = top of the list; English (United
       // States) is 23 rows down; Enter picks it; from the top row Shift+Tab wraps round to OK.
+      // After an erase the tablet has slow spells for ten minutes or so (every key ~1 s, so keys
+      // repeat), with quick gaps of 30-90 s between them: a spell starting halfway through the
+      // language list picked the wrong language. Start only once it has stayed quick for a minute.
+      ui.log("   waiting until the tablet has taken keys quickly for a minute");
+      await p.responsive({ need: 60, gap: 1000, maxMs: 30 * 60000 });
       await k("tab enter"); await wait(2);
       // A repeated Down picks the wrong language: walk the list again from the top until every Down
       // went through quickly. (A repeated Up does no harm: the list stops at its top.)

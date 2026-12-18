@@ -199,13 +199,14 @@ export class Pad {
   // for a minute or more after it boots), the release comes late and Android repeats the key: a Down
   // in a list then lands on the wrong row. So: wait until the tablet takes a key quickly (a lone Ctrl
   // tap, as for keep-awake) before keys that matter.
-  async responsive({ fast = 150, need = 3, maxMs = 300000 } = {}) {
+  // gap: pause between taps while the tablet is quick (need x gap = how long it must stay quick).
+  async responsive({ fast = 150, need = 3, gap = 0, maxMs = 300000 } = {}) {
     const t0 = Date.now(); let ok = 0, told = false;
     while (ok < need && Date.now() - t0 < maxMs) {
       const s = performance.now();
       await this.do(() => this.wake());
       const ms = performance.now() - s;
-      if (ms < fast) ok++;
+      if (ms < fast) { ok++; if (gap) await sleep(gap); }
       else { ok = 0; if (!told) { told = true; this.log(`   the tablet is slow to take keys (${Math.round(ms)} ms): waiting until it's quicker`); } await sleep(1000); }
     }
     if (told) this.log(`   the tablet takes keys quickly again (after ${Math.round((Date.now() - t0) / 1000)}s)`);
