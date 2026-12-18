@@ -5,7 +5,7 @@ import { sleep } from "./aoa.js";
 // things animate, so it retries).
 export async function dump(t, tries = 8) {
   for (let i = 0; i < tries; i++) {
-    // uiautomator dump can hang for ever (once, mid-run, while the app list was open): cap it.
+    // uiautomator dump is known to hang at times on Android: cap it, so a hang costs a retry, not the run.
     const out = await t.sh("timeout 20 uiautomator dump --compressed /sdcard/ui.xml 2>&1").catch((e) => e.message);
     if (out.includes("dumped")) {
       const xml = await t.sh("cat /sdcard/ui.xml");
