@@ -5313,6 +5313,18 @@ async function connectAndAllow(p, serial, ui2) {
   let tablet = null, err = null;
   await p.keys("home");
   await sleep(1500);
+  const adbOn = async () => !!await findAdbDevice(serial).catch(() => null);
+  for (let i = 0; i < 20 && !await adbOn(); i++) await sleep(1500);
+  if (!await adbOn()) {
+    ui2.stuck("USB debugging didn't turn on. On the tablet: Settings \u203A Developer options \u203A USB debugging on. No Developer options? Settings \u203A About tablet \u203A Software information: tap Build number 7 times first. The page carries on by itself.");
+    ui2.allowQuiet(30 * 6e4);
+    for (let i = 0; i < 900 && !await adbOn(); i++) await sleep(2e3);
+    if (!await adbOn()) throw new Error("USB debugging is still off");
+    ui2.replugDone();
+    ui2.log("   USB debugging is on");
+    await p.keys("home");
+    await sleep(1500);
+  }
   const pending = Tablet.connect(serial, ui2.log, {
     timeoutMs: 10 * 6e4,
     onNoAnswer: () => ui2.stuck("On the tablet: tick \u201CAlways allow from this computer\u201D and tap Allow. No such question on the tablet? Unplug it and plug it back in.")

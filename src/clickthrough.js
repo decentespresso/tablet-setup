@@ -2,7 +2,7 @@
 // (port of clickthrough.py). Nothing can see the screen at this point, so every step is a click at
 // a position measured on a fresh SM-X210 (One UI 8, landscape 1920x1200), then a generous wait.
 import { sleep } from "./aoa.js";
-import { Tablet } from "./adb.js";
+import { Tablet, findAdbDevice } from "./adb.js";
 
 const BOTTOM_RIGHT = [1708, 1046];   // the wizard's Next / Agree / Skip / More / Accept button
 const LANGUAGE = [955, 814], LANG_SCROLL = -13, ENGLISH_US = [917, 916], LANG_OK = [1090, 1116], START = [957, 918];
@@ -89,6 +89,20 @@ export async function connectAndAllow(p, serial, ui) {
   // The prompt's position depends on the app in front: a full-screen app (Decaid) has no navigation
   // bar, so the prompt sits lower. On the home screen it's always where RSA_ALWAYS/RSA_ALLOW were measured.
   await p.keys("home"); await sleep(1500);
+  // The clicks that turn USB debugging on were measured on one Samsung software version; on another
+  // they can miss. Then the tablet never offers adb: say so at once and wait for the person to turn
+  // it on, rather than click "Allow" on a screen that doesn't have it.
+  const adbOn = async () => !!(await findAdbDevice(serial).catch(() => null));
+  for (let i = 0; i < 20 && !(await adbOn()); i++) await sleep(1500);
+  if (!(await adbOn())) {
+    ui.stuck("USB debugging didn't turn on. On the tablet: Settings \u203a Developer options \u203a USB debugging on. " +
+      "No Developer options? Settings \u203a About tablet \u203a Software information: tap Build number 7 times first. The page carries on by itself.");
+    ui.allowQuiet(30 * 60000);
+    for (let i = 0; i < 900 && !(await adbOn()); i++) await sleep(2000);
+    if (!(await adbOn())) throw new Error("USB debugging is still off");
+    ui.replugDone(); ui.log("   USB debugging is on");
+    await p.keys("home"); await sleep(1500);
+  }
   const pending = Tablet.connect(serial, ui.log, {
     timeoutMs: 10 * 60000,
     onNoAnswer: () => ui.stuck("On the tablet: tick \u201cAlways allow from this computer\u201d and tap Allow. No such question on the tablet? Unplug it and plug it back in."),
