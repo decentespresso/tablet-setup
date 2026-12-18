@@ -195,7 +195,11 @@ $("start").onclick = async () => {
     let tablet = null, setupFrom = SETUP_STEPS.some(([k]) => k === from) ? from : "prepare";
     if (await findAdbDevice(d.serialNumber)) {
       ui.say("USB debugging is on: checking the tablet");
-      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui);
+      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true }).catch((e) => {
+        ui.log(`   adb doesn't answer (${e.message}): going through the setup screens`); return null;
+      });
+    }
+    if (tablet) {
       const probe = new Setup(tablet, ui, {}), s = await probe.state();
       ui.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
       const profile = profileFor(s.model);

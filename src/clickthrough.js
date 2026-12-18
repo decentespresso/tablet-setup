@@ -85,7 +85,9 @@ export function steps(p, ui) {
 
 // Connect adb from this page, answering the tablet's "Allow USB debugging?" prompt with the USB
 // keyboard while it waits. Returns the Tablet.
-export async function connectAndAllow(p, serial, ui) {
+// quick: give up after ~100 s when the tablet never even asks (a freshly erased tablet offers adb on
+// USB while its setup screens show, but adb doesn't answer until they're done).
+export async function connectAndAllow(p, serial, ui, { quick = false } = {}) {
   let tablet = null, err = null;
   // The prompt is answered with keys, not clicks: its position depends on the app in front (it sits
   // lower over a full-screen app like Decaid), its keyboard order doesn't. Tab = "Always allow from
@@ -117,9 +119,9 @@ export async function connectAndAllow(p, serial, ui) {
     await p.keys("tab", "space", "tab", "tab", "enter").catch((e) => ui.log("  keys failed: " + e.message));
   };
   const pending = Tablet.connect(serial, ui.log, {
-    timeoutMs: 10 * 60000,
+    timeoutMs: quick ? 100000 : 10 * 60000,
     onPrompt: () => { answer(); },
-    onNoAnswer: () => ui.stuck("On the tablet: tick \u201cAlways allow from this computer\u201d and tap Allow. No such question on the tablet? Unplug it and plug it back in."),
+    onNoAnswer: () => (quick && !asked) || ui.stuck("On the tablet: tick \u201cAlways allow from this computer\u201d and tap Allow. No such question on the tablet? Unplug it and plug it back in."),
   }).then((t) => (tablet = t), (e) => (err = e));
   await pending;
   ui.replugDone();

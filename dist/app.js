@@ -5313,7 +5313,7 @@ function steps(p, ui2) {
     }]
   ];
 }
-async function connectAndAllow(p, serial, ui2) {
+async function connectAndAllow(p, serial, ui2, { quick = false } = {}) {
   let tablet = null, err = null;
   await p.keys("home");
   await sleep(1500);
@@ -5338,11 +5338,11 @@ async function connectAndAllow(p, serial, ui2) {
     await p.keys("tab", "space", "tab", "tab", "enter").catch((e) => ui2.log("  keys failed: " + e.message));
   };
   const pending = Tablet.connect(serial, ui2.log, {
-    timeoutMs: 10 * 6e4,
+    timeoutMs: quick ? 1e5 : 10 * 6e4,
     onPrompt: () => {
       answer();
     },
-    onNoAnswer: () => ui2.stuck("On the tablet: tick \u201CAlways allow from this computer\u201D and tap Allow. No such question on the tablet? Unplug it and plug it back in.")
+    onNoAnswer: () => quick && !asked || ui2.stuck("On the tablet: tick \u201CAlways allow from this computer\u201D and tap Allow. No such question on the tablet? Unplug it and plug it back in.")
   }).then((t) => tablet = t, (e) => err = e);
   await pending;
   ui2.replugDone();
@@ -6592,7 +6592,12 @@ $("start").onclick = async () => {
     let tablet = null, setupFrom = SETUP_STEPS.some(([k]) => k === from) ? from : "prepare";
     if (await findAdbDevice(d.serialNumber)) {
       ui.say("USB debugging is on: checking the tablet");
-      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui);
+      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true }).catch((e) => {
+        ui.log(`   adb doesn't answer (${e.message}): going through the setup screens`);
+        return null;
+      });
+    }
+    if (tablet) {
       const probe = new Setup(tablet, ui, {}), s = await probe.state();
       ui.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
       const profile = profileFor(s.model);
