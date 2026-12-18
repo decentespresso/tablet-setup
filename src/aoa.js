@@ -162,7 +162,10 @@ export class Pad {
 
   // Exact pointer position: slam into the top-left corner, then one axis at a time at a steady
   // speed so Android's pointer acceleration stays at a constant gain.
-  goto(x, y) {
+  async goto(x, y) {
+    // a move is a couple of hundred transfers: on a busy tablet (just booted, or installing apps
+    // after its setup screens) one move took minutes. Wait until it's quick again first.
+    await this.responsive();
     return this.do(async () => {
       for (let i = 0; i < 40; i++) { await this.rel(0, -127, -127); await sleep(5); }
       await sleep(200);

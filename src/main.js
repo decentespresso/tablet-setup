@@ -188,6 +188,7 @@ $("start").onclick = async () => {
       fetch(HELP_APK).then((r) => { if (!r.ok) throw new Error("Decent Help app not found"); return r.arrayBuffer(); }).then((b) => new Uint8Array(b)),
     ]);
     pad = new Pad(ui.log, { onReplug: ui.replug, onBack: ui.replugDone });
+    window.__dev.pad = pad;      // for debugging from the console
     await pad.connect(); banner(null);
     pad.startKeepAwake();
     await pad.do(() => pad.wake()); await sleep(1000); await pad.do(() => pad.wake()); await sleep(2000);   // screen on

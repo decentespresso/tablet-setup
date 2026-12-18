@@ -189,7 +189,8 @@ var Pad = class {
   }
   // Exact pointer position: slam into the top-left corner, then one axis at a time at a steady
   // speed so Android's pointer acceleration stays at a constant gain.
-  goto(x, y) {
+  async goto(x, y) {
+    await this.responsive();
     return this.do(async () => {
       for (let i = 0; i < 40; i++) {
         await this.rel(0, -127, -127);
@@ -6672,6 +6673,7 @@ $("start").onclick = async () => {
       }).then((b) => new Uint8Array(b))
     ]);
     pad = new Pad(ui.log, { onReplug: ui.replug, onBack: ui.replugDone });
+    window.__dev.pad = pad;
     await pad.connect();
     banner(null);
     pad.startKeepAwake();
