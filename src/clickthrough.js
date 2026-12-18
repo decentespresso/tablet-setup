@@ -53,6 +53,9 @@ export function steps(p, ui) {
       }
       await k("enter"); await wait(1);
       await k("up*40 shift+tab enter"); await wait(4);
+      // the list closes with the focus back on the language box: clear it, so Tab Tab is Start
+      // (not Accessibility, where two runs ended up)
+      await p.click([960, 120]); await wait(1);
       await k("tab tab enter"); await wait(12, "for the terms page");     // language box, Start
     }],
     ["terms", "For your review: licence and privacy ticked, Agree", async () => {

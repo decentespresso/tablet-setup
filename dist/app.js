@@ -5288,6 +5288,8 @@ function steps(p, ui2) {
       await wait(1);
       await k("up*40 shift+tab enter");
       await wait(4);
+      await p.click([960, 120]);
+      await wait(1);
       await k("tab tab enter");
       await wait(12, "for the terms page");
     }],
