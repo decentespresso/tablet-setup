@@ -101,6 +101,7 @@ export class Setup {
   // After a reboot: wait for adb (same tablet) and for Android to finish booting.
   async reconnect(waitMs = 30000) {
     await this.t.close(); await sleep(waitMs);
+    this.ui.allowQuiet?.(10 * 60000);
     this.t = await Tablet.connect(this.t.serial, this.ui.log, { timeoutMs: 30 * 60000 });
     while ((await this.sh("getprop sys.boot_completed").catch(() => "")).trim() !== "1") await sleep(3000);
   }
@@ -227,6 +228,7 @@ export class Setup {
       if (await tapText(this.t, nodes, "Install now")) {
         const before = await build(); installs++;
         this.ui.log(`   installing update ${installs}: the tablet restarts, this takes several minutes`);
+        this.ui.allowQuiet?.(30 * 60000);
         await this.reconnect(60000); await sleep(20000);
         await this.run_("svc power stayon usb");
         this.ui.log(`   rebooted: ${before} -> ${await build()}`);
@@ -308,6 +310,7 @@ export class Setup {
   // ---- 5b. wait for Play/Samsung background installs, then remove again ------------------------
   async settle() {
     let last = [...(await this.packages())].sort().join(), still = 0;
+    this.ui.allowQuiet?.(16 * 60000);
     for (let i = 0; i < 90 && still < 180; i++) {
       await sleep(10000);
       const now = [...(await this.packages())].sort().join();

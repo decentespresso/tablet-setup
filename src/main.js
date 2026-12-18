@@ -14,8 +14,15 @@ const HELP_APK = "decent-help.apk";
 const $ = (id) => document.getElementById(id);
 const dev = new URLSearchParams(location.search).has("dev");
 const warnings = [];
+// Stuck? If nothing happens for 5 minutes (longer during steps that are known to be slow), say how
+// to get going again. The page itself never waits for ever: USB calls give up after a while.
+const STUCK = "Nothing has happened for 5 minutes. Unplug the tablet and plug it back in. If that doesn't help: " +
+  "restart the tablet (hold the side button and volume down, then tap Restart), plug it in and click the button again.";
+let lastLog = Date.now(), quietUntil = 0, watchdogShown = false;
 const ui = {
   log(msg) {
+    lastLog = Date.now();
+    if (watchdogShown) { watchdogShown = false; banner(null); }
     const t = new Date().toTimeString().slice(0, 8);
     $("log").textContent += `${t} ${msg}\n`; $("log").scrollTop = $("log").scrollHeight; console.log(msg);
   },
@@ -24,7 +31,17 @@ const ui = {
   warn(msg) { ui.log(`   ! ${msg}`); warnings.push(msg); },
   replug() { banner("Unplug the tablet and plug it back in"); ui.log("!! the tablet refuses the USB keyboard: unplug it and plug it back in"); },
   replugDone() { banner(null); },
+  stuck(msg) { banner(msg); ui.log("!! " + msg); },
+  allowQuiet(ms) { quietUntil = Math.max(quietUntil, Date.now() + ms); },
 };
+// Leaving (or reloading) the page mid-run while the tablet is busy can crash Chrome: unplug first.
+window.addEventListener("beforeunload", (e) => { if (running) e.preventDefault(); });
+navigator.usb?.addEventListener("disconnect", () => { if (running) ui.log("   (the tablet left USB)"); });
+setInterval(() => {
+  if (running && !watchdogShown && Date.now() - lastLog > 5 * 60000 && Date.now() > quietUntil) {
+    watchdogShown = true; banner(STUCK);
+  }
+}, 15000);
 // Ask the person running the page; resolves with the chosen key.
 function choose(question, options) {
   return new Promise((resolve) => {
@@ -39,7 +56,7 @@ async function waitForReset(pad, serial) {
   pad.stopKeepAwake();
   const present = async () => (await navigator.usb.getDevices()).some((x) => x.serialNumber === serial);
   for (let i = 0; i < 60 && (await present()); i++) await sleep(2000);
-  ui.log("   the tablet is erasing itself (a few minutes)");
+  ui.log("   the tablet is erasing itself (a few minutes)"); ui.allowQuiet(15 * 60000);
   for (let i = 0; i < 300 && !(await present()); i++) await sleep(2000);
   ui.log("   back on USB: waiting for the first setup screen");
   await sleep(70000);

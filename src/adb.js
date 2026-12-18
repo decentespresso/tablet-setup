@@ -5,7 +5,7 @@ import { Adb, AdbDaemonTransport } from "@yume-chan/adb";
 import { AdbDaemonWebUsbDeviceManager } from "@yume-chan/adb-daemon-webusb";
 import AdbWebCredentialStore from "@yume-chan/adb-credential-web";
 import { ReadableStream } from "@yume-chan/stream-extra";
-import { sleep } from "./aoa.js";
+import { within, sleep } from "./aoa.js";
 
 const manager = AdbDaemonWebUsbDeviceManager.BROWSER;
 const store = new AdbWebCredentialStore("Decent tablet setup");
@@ -20,22 +20,36 @@ export class Tablet {
   constructor(adb, serial, log) { this.adb = adb; this.serial = serial; this.log = log; }
 
   // Connect; waits while the tablet shows "Allow USB debugging?" (resolves once it's allowed).
-  static async connect(serial, log, { timeoutMs = 180000 } = {}) {
+  // Wait for the tablet's adb and log in. Each try gives up after 45 s (WebUSB calls have no time
+  // limit, so a tablet that never answers would hang the page): closing the USB device lets go of the
+  // stuck request. onNoAnswer() is told when the tablet hasn't answered (usually the "Allow USB
+  // debugging?" prompt is waiting, or its USB has jammed).
+  static async connect(serial, log, { timeoutMs = 180000, onNoAnswer } = {}) {
     const t0 = Date.now();
     let lastErr = "";
     while (Date.now() - t0 < timeoutMs) {
       const d = await findAdbDevice(serial);
       if (d) {
+        let timer;
         try {
-          const connection = await d.connect();
-          const transport = await AdbDaemonTransport.authenticate({ serial: d.serial, connection, credentialStore: store });
-          const adb = new Adb(transport);
-          const t = new Tablet(adb, d.serial, log);
-          if ((await t.sh("echo ok")) === "ok") return t;
+          const login = (async () => {
+            const connection = await d.connect();
+            const transport = await AdbDaemonTransport.authenticate({ serial: d.serial, connection, credentialStore: store });
+            return new Tablet(new Adb(transport), d.serial, log);
+          })();
+          const t = await Promise.race([login, new Promise((_, no) => (timer = setTimeout(() => no(new Error("NOANSWER")), 45000)))]);
+          clearTimeout(timer);
+          if ((await within(20000, t.sh("echo ok"), "adb shell didn't answer")) === "ok") return t;
           lastErr = "adb shell not ready";
           await t.close();
         } catch (e) {
+          clearTimeout(timer);
           lastErr = e.message || String(e);
+          if (lastErr === "NOANSWER") {
+            lastErr = "the tablet didn't answer";
+            onNoAnswer?.();
+            try { await d.raw.close(); } catch {}
+          }
           if (/busy|claim|Unable to claim/i.test(lastErr))
             log("! another program has the tablet's adb (e.g. adb on this computer: run 'adb kill-server')");
         }
@@ -44,6 +58,7 @@ export class Tablet {
     }
     throw new Error("adb didn't connect: " + (lastErr || "no tablet with USB debugging on"));
   }
+
 
   async close() { try { await this.adb.close(); } catch {} }
 

@@ -5084,22 +5084,39 @@ var Tablet = class _Tablet {
     this.log = log;
   }
   // Connect; waits while the tablet shows "Allow USB debugging?" (resolves once it's allowed).
-  static async connect(serial, log, { timeoutMs = 18e4 } = {}) {
+  // Wait for the tablet's adb and log in. Each try gives up after 45 s (WebUSB calls have no time
+  // limit, so a tablet that never answers would hang the page): closing the USB device lets go of the
+  // stuck request. onNoAnswer() is told when the tablet hasn't answered (usually the "Allow USB
+  // debugging?" prompt is waiting, or its USB has jammed).
+  static async connect(serial, log, { timeoutMs = 18e4, onNoAnswer } = {}) {
     const t0 = Date.now();
     let lastErr = "";
     while (Date.now() - t0 < timeoutMs) {
       const d = await findAdbDevice(serial);
       if (d) {
+        let timer;
         try {
-          const connection = await d.connect();
-          const transport = await AdbDaemonTransport.authenticate({ serial: d.serial, connection, credentialStore: store });
-          const adb = new Adb(transport);
-          const t = new _Tablet(adb, d.serial, log);
-          if (await t.sh("echo ok") === "ok") return t;
+          const login = (async () => {
+            const connection = await d.connect();
+            const transport = await AdbDaemonTransport.authenticate({ serial: d.serial, connection, credentialStore: store });
+            return new _Tablet(new Adb(transport), d.serial, log);
+          })();
+          const t = await Promise.race([login, new Promise((_, no) => timer = setTimeout(() => no(new Error("NOANSWER")), 45e3))]);
+          clearTimeout(timer);
+          if (await within(2e4, t.sh("echo ok"), "adb shell didn't answer") === "ok") return t;
           lastErr = "adb shell not ready";
           await t.close();
         } catch (e) {
+          clearTimeout(timer);
           lastErr = e.message || String(e);
+          if (lastErr === "NOANSWER") {
+            lastErr = "the tablet didn't answer";
+            onNoAnswer?.();
+            try {
+              await d.raw.close();
+            } catch {
+            }
+          }
           if (/busy|claim|Unable to claim/i.test(lastErr))
             log("! another program has the tablet's adb (e.g. adb on this computer: run 'adb kill-server')");
         }
@@ -5296,7 +5313,10 @@ async function connectAndAllow(p, serial, ui2) {
   let tablet = null, err = null;
   await p.keys("home");
   await sleep(1500);
-  const pending = Tablet.connect(serial, ui2.log, { timeoutMs: 12e4 }).then((t) => tablet = t, (e) => err = e);
+  const pending = Tablet.connect(serial, ui2.log, {
+    timeoutMs: 10 * 6e4,
+    onNoAnswer: () => ui2.stuck("On the tablet: tick \u201CAlways allow from this computer\u201D and tap Allow. No such question on the tablet? Unplug it and plug it back in.")
+  }).then((t) => tablet = t, (e) => err = e);
   for (let i = 0; i < 24 && !tablet && !err; i++) await sleep(500);
   if (!tablet && !err) {
     ui2.log("  allowing USB debugging for this browser");
@@ -5307,6 +5327,7 @@ async function connectAndAllow(p, serial, ui2) {
     if (!tablet && !err) ui2.log('  (if the tablet still asks "Allow USB debugging?": tick Always allow and tap Allow)');
   }
   await pending;
+  ui2.replugDone();
   if (err) throw err;
   return tablet;
 }
@@ -5523,6 +5544,7 @@ var Setup = class {
   async reconnect(waitMs = 3e4) {
     await this.t.close();
     await sleep(waitMs);
+    this.ui.allowQuiet?.(10 * 6e4);
     this.t = await Tablet.connect(this.t.serial, this.ui.log, { timeoutMs: 30 * 6e4 });
     while ((await this.sh("getprop sys.boot_completed").catch(() => "")).trim() !== "1") await sleep(3e3);
   }
@@ -5680,6 +5702,7 @@ var Setup = class {
         const before = await build();
         installs++;
         this.ui.log(`   installing update ${installs}: the tablet restarts, this takes several minutes`);
+        this.ui.allowQuiet?.(30 * 6e4);
         await this.reconnect(6e4);
         await sleep(2e4);
         await this.run_("svc power stayon usb");
@@ -5781,6 +5804,7 @@ var Setup = class {
   // ---- 5b. wait for Play/Samsung background installs, then remove again ------------------------
   async settle() {
     let last = [...await this.packages()].sort().join(), still = 0;
+    this.ui.allowQuiet?.(16 * 6e4);
     for (let i = 0; i < 90 && still < 180; i++) {
       await sleep(1e4);
       const now = [...await this.packages()].sort().join();
@@ -6289,8 +6313,17 @@ var HELP_APK = "decent-help.apk";
 var $ = (id) => document.getElementById(id);
 var dev = new URLSearchParams(location.search).has("dev");
 var warnings = [];
+var STUCK = "Nothing has happened for 5 minutes. Unplug the tablet and plug it back in. If that doesn't help: restart the tablet (hold the side button and volume down, then tap Restart), plug it in and click the button again.";
+var lastLog = Date.now();
+var quietUntil = 0;
+var watchdogShown = false;
 var ui = {
   log(msg) {
+    lastLog = Date.now();
+    if (watchdogShown) {
+      watchdogShown = false;
+      banner(null);
+    }
     const t = (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8);
     $("log").textContent += `${t} ${msg}
 `;
@@ -6314,8 +6347,27 @@ var ui = {
   },
   replugDone() {
     banner(null);
+  },
+  stuck(msg) {
+    banner(msg);
+    ui.log("!! " + msg);
+  },
+  allowQuiet(ms) {
+    quietUntil = Math.max(quietUntil, Date.now() + ms);
   }
 };
+window.addEventListener("beforeunload", (e) => {
+  if (running) e.preventDefault();
+});
+navigator.usb?.addEventListener("disconnect", () => {
+  if (running) ui.log("   (the tablet left USB)");
+});
+setInterval(() => {
+  if (running && !watchdogShown && Date.now() - lastLog > 5 * 6e4 && Date.now() > quietUntil) {
+    watchdogShown = true;
+    banner(STUCK);
+  }
+}, 15e3);
 function choose(question, options) {
   return new Promise((resolve) => {
     const box = $("choice");
@@ -6334,6 +6386,7 @@ async function waitForReset(pad, serial) {
   const present = async () => (await navigator.usb.getDevices()).some((x) => x.serialNumber === serial);
   for (let i = 0; i < 60 && await present(); i++) await sleep(2e3);
   ui.log("   the tablet is erasing itself (a few minutes)");
+  ui.allowQuiet(15 * 6e4);
   for (let i = 0; i < 300 && !await present(); i++) await sleep(2e3);
   ui.log("   back on USB: waiting for the first setup screen");
   await sleep(7e4);
