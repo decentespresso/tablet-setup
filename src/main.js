@@ -71,7 +71,14 @@ async function waitForReset(pad, serial) {
   ui.log("   the tablet is erasing itself (a few minutes)"); ui.allowQuiet(15 * 60000);
   for (let i = 0; i < 300 && !(await present()); i++) await sleep(2000);
   ui.log("   back on USB: waiting for the first setup screen");
-  await sleep(70000);
+  // It drops off USB again while it starts up, and talking to it in that time jams its USB keyboard
+  // until it's unplugged. So wait until it has stayed on USB for a full minute.
+  let since = Date.now();
+  for (const t0 = Date.now(); Date.now() - since < 60000 && Date.now() - t0 < 10 * 60000; ) {
+    await sleep(2000);
+    if (!(await present())) { since = Date.now(); while (!(await present()) && Date.now() - t0 < 10 * 60000) await sleep(2000); since = Date.now(); }
+  }
+  await sleep(10000);
   await pad.connect(); banner(null);
   pad.startKeepAwake();
 }

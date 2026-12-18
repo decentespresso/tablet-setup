@@ -25,6 +25,13 @@ const KEYS = { enter: 40, esc: 41, backspace: 42, tab: 43, space: 44, right: 79,
 // Mouse gain: screen pixels per unit at STEP units every PAUSE ms (measured on SM-X210, 1920x1200).
 const GAIN = 2.0414, STEP = 4, PAUSE = 12;
 
+// When each tablet last came onto USB: one that has just arrived (after a restart, an erase, the end
+// of the setup wizard) is left alone for a while, because a USB keyboard request in its first seconds
+// can jam its keyboard until it's unplugged.
+const arrived = new Map();
+navigator.usb?.addEventListener("connect", (e) => arrived.set(e.device.serialNumber, Date.now()));
+const SETTLE = 20000;
+
 export const within = (ms, p, msg) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(msg)), ms))]);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -86,6 +93,8 @@ export class Pad {
       try {
         const d = await this.find();
         if (!d) throw new Error("not on USB");
+        const age = Date.now() - (arrived.get(d.serialNumber) || 0);
+        if (age < SETTLE) { this.log(`   the tablet just came back on USB: waiting ${Math.ceil((SETTLE - age) / 1000)}s`); await sleep(SETTLE - age); continue; }
         await this.attach(d);
         if (told) { this.log("   the tablet takes the USB keyboard again"); this.onBack?.(); }
         return;

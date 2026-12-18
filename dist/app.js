@@ -28,6 +28,9 @@ var KEYS = { enter: 40, esc: 41, backspace: 42, tab: 43, space: 44, right: 79, l
 var GAIN = 2.0414;
 var STEP = 4;
 var PAUSE = 12;
+var arrived = /* @__PURE__ */ new Map();
+navigator.usb?.addEventListener("connect", (e) => arrived.set(e.device.serialNumber, Date.now()));
+var SETTLE = 2e4;
 var within = (ms, p, msg) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(msg)), ms))]);
 var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function keyCode(k) {
@@ -92,6 +95,12 @@ var Pad = class {
       try {
         const d = await this.find();
         if (!d) throw new Error("not on USB");
+        const age = Date.now() - (arrived.get(d.serialNumber) || 0);
+        if (age < SETTLE) {
+          this.log(`   the tablet just came back on USB: waiting ${Math.ceil((SETTLE - age) / 1e3)}s`);
+          await sleep(SETTLE - age);
+          continue;
+        }
         await this.attach(d);
         if (told) {
           this.log("   the tablet takes the USB keyboard again");
@@ -6421,7 +6430,16 @@ async function waitForReset(pad, serial) {
   ui.allowQuiet(15 * 6e4);
   for (let i = 0; i < 300 && !await present(); i++) await sleep(2e3);
   ui.log("   back on USB: waiting for the first setup screen");
-  await sleep(7e4);
+  let since = Date.now();
+  for (const t0 = Date.now(); Date.now() - since < 6e4 && Date.now() - t0 < 10 * 6e4; ) {
+    await sleep(2e3);
+    if (!await present()) {
+      since = Date.now();
+      while (!await present() && Date.now() - t0 < 10 * 6e4) await sleep(2e3);
+      since = Date.now();
+    }
+  }
+  await sleep(1e4);
   await pad.connect();
   banner(null);
   pad.startKeepAwake();
