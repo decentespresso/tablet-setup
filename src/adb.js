@@ -33,9 +33,9 @@ export class Tablet {
   // limit, so a tablet that never answers would hang the page): closing the USB device lets go of the
   // stuck request. onNoAnswer() is told when the tablet hasn't answered (usually the "Allow USB
   // debugging?" prompt is waiting, or its USB has jammed).
-  static async connect(serial, log, { timeoutMs = 180000, onNoAnswer, onPrompt } = {}) {
+  static async connect(serial, log, { timeoutMs = 180000, firstTryMs = 45000, onNoAnswer, onPrompt } = {}) {
     const t0 = Date.now();
-    let lastErr = "";
+    let lastErr = "", tries = 0;
     while (Date.now() - t0 < timeoutMs) {
       const d = await findAdbDevice(serial);
       if (d) {
@@ -49,7 +49,7 @@ export class Tablet {
             });
             return new Tablet(new Adb(transport), d.serial, log);
           })();
-          const t = await Promise.race([login, new Promise((_, no) => (timer = setTimeout(() => no(new Error("NOANSWER")), 45000)))]);
+          const t = await Promise.race([login, new Promise((_, no) => (timer = setTimeout(() => no(new Error("NOANSWER")), tries++ ? 45000 : firstTryMs)))]);
           clearTimeout(timer);
           if ((await within(20000, t.sh("echo ok"), "adb shell didn't answer")) === "ok") return t;
           lastErr = "adb shell not ready";

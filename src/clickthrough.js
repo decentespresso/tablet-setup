@@ -118,7 +118,7 @@ export function steps(p, ui) {
 
 // Connect adb from this page, answering the tablet's "Allow USB debugging?" prompt with the USB
 // keyboard while it waits. Returns the Tablet.
-// quick: give up after ~100 s when the tablet never even asks (a freshly erased tablet offers adb on
+// quick: give up after ~15 s when the tablet never even asks (a freshly erased tablet offers adb on
 // USB while its setup screens show, but adb doesn't answer until they're done).
 export async function connectAndAllow(p, serial, ui, { quick = false } = {}) {
   let tablet = null, err = null;
@@ -152,7 +152,9 @@ export async function connectAndAllow(p, serial, ui, { quick = false } = {}) {
     await p.keys("tab", "space", "tab", "tab", "enter").catch((e) => ui.log("  keys failed: " + e.message));
   };
   const pending = Tablet.connect(serial, ui.log, {
-    timeoutMs: quick ? 100000 : 10 * 60000,
+    // quick: with USB debugging off the tablet never answers at all; on, it answers or asks "Allow?"
+    // within a second or two. So 15 s of silence means off (it was 100 s).
+    timeoutMs: quick ? 20000 : 10 * 60000, firstTryMs: quick ? 15000 : 45000,
     onPrompt: () => { answer(); },
     // The first try often runs out while the keys are still answering (twice in two full runs, both
     // allowed on the retry a few seconds later): ask the person only when a retry has run out too.

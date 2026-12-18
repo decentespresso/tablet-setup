@@ -5153,9 +5153,9 @@ var Tablet = class _Tablet {
   // limit, so a tablet that never answers would hang the page): closing the USB device lets go of the
   // stuck request. onNoAnswer() is told when the tablet hasn't answered (usually the "Allow USB
   // debugging?" prompt is waiting, or its USB has jammed).
-  static async connect(serial, log, { timeoutMs = 18e4, onNoAnswer, onPrompt } = {}) {
+  static async connect(serial, log, { timeoutMs = 18e4, firstTryMs = 45e3, onNoAnswer, onPrompt } = {}) {
     const t0 = Date.now();
-    let lastErr = "";
+    let lastErr = "", tries = 0;
     while (Date.now() - t0 < timeoutMs) {
       const d = await findAdbDevice(serial);
       if (d) {
@@ -5171,7 +5171,7 @@ var Tablet = class _Tablet {
             });
             return new _Tablet(new Adb(transport), d.serial, log);
           })();
-          const t = await Promise.race([login, new Promise((_, no) => timer = setTimeout(() => no(new Error("NOANSWER")), 45e3))]);
+          const t = await Promise.race([login, new Promise((_, no) => timer = setTimeout(() => no(new Error("NOANSWER")), tries++ ? 45e3 : firstTryMs))]);
           clearTimeout(timer);
           if (await within(2e4, t.sh("echo ok"), "adb shell didn't answer") === "ok") return t;
           lastErr = "adb shell not ready";
@@ -5401,7 +5401,10 @@ async function connectAndAllow(p, serial, ui2, { quick = false } = {}) {
     await p.keys("tab", "space", "tab", "tab", "enter").catch((e) => ui2.log("  keys failed: " + e.message));
   };
   const pending = Tablet.connect(serial, ui2.log, {
-    timeoutMs: quick ? 1e5 : 10 * 6e4,
+    // quick: with USB debugging off the tablet never answers at all; on, it answers or asks "Allow?"
+    // within a second or two. So 15 s of silence means off (it was 100 s).
+    timeoutMs: quick ? 2e4 : 10 * 6e4,
+    firstTryMs: quick ? 15e3 : 45e3,
     onPrompt: () => {
       answer();
     },
