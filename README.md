@@ -1,5 +1,7 @@
 # Decent tablet setup
 
+![The page after a finished run](media/screenshot.jpg)
+
 **Use it:** https://decentespresso.github.io/tablet-setup/ in Google Chrome or Microsoft Edge on a computer.
 
 This page sets up a Samsung tablet for a Decent espresso machine over a USB-C cable, with nobody touching the tablet. It takes a factory-fresh tablet, or erases one that has been used, and leaves it with:
