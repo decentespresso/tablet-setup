@@ -5181,20 +5181,6 @@ var Tablet = class _Tablet {
 };
 
 // src/clickthrough.js
-var BOTTOM_RIGHT = [1708, 1046];
-var LANGUAGE = [955, 814];
-var LANG_SCROLL = -13;
-var ENGLISH_US = [917, 916];
-var LANG_OK = [1090, 1116];
-var START = [957, 918];
-var EULA = [1050, 283];
-var PRIVACY = [1051, 480];
-var SET_UP_MANUALLY = [1372, 1071];
-var WIFI_SKIP_DIALOG = [1145, 1043];
-var PROTECT_SKIP_ANYWAY = [1074, 1044];
-var GOOGLE_DIAGNOSTICS = [1711, 431];
-var SAMSUNG_TICKS = [[1050, 283], [1050, 600], [1051, 824]];
-var HOME_BUTTON = [958, 972];
 var LEFT_PANE = [220, 640];
 var RIGHT_PANE = [1300, 700];
 var PANE_GAP = [800, 300];
@@ -5210,75 +5196,68 @@ function steps(p, ui2) {
     if (why) ui2.log(`  waiting ${s}s ${why}`);
     await sleep(s * 1e3);
   };
+  const k = (spec) => p.keys(...spec.split(" ").flatMap((t) => {
+    const [n, c] = t.split("*");
+    return Array(Number(c || 1)).fill(n);
+  }));
   return [
     ["welcome", "First page: language English (United States), then Start", async () => {
-      await p.click(LANGUAGE);
+      await k("tab enter");
       await wait(2);
-      await p.wheel(LANGUAGE, LANG_SCROLL);
+      await k("up*40 down*23 enter");
       await wait(1);
-      await p.click(ENGLISH_US);
-      await wait(1);
-      await p.click(LANG_OK);
-      await wait(3);
-      await p.click(START);
+      await k("up*40 shift+tab enter");
+      await wait(4);
+      await k("tab tab enter");
       await wait(6, "for the terms page");
     }],
-    ["terms", "For your review: licence and privacy ticked, diagnostic data off, Agree", async () => {
-      await p.click(EULA);
+    ["terms", "For your review: licence and privacy ticked, Agree", async () => {
+      await k("space tab tab space");
       await wait(1);
-      await p.click(PRIVACY);
-      await wait(1);
-      await p.click(BOTTOM_RIGHT);
+      await k("tab*5 enter");
       await wait(14, "for Easy setup");
     }],
     ["easy_setup", "Easy setup with another device: Set up manually", async () => {
-      await p.click(SET_UP_MANUALLY);
+      await k("tab*3 enter");
       await wait(12, "for the Wi-Fi list");
     }],
     ["wifi", "Wi-Fi: Skip (joined later over adb)", async () => {
-      await p.click(BOTTOM_RIGHT);
+      await k("shift+tab shift+tab enter");
       await wait(4);
-      await p.click(WIFI_SKIP_DIALOG);
+      await k("tab enter");
       await wait(9, "for Date & time");
     }],
     ["date_time", "Date & time: Next", async () => {
-      await p.click(BOTTOM_RIGHT);
+      await k("shift+tab shift+tab enter");
       await wait(9, "for Protect your tablet");
     }],
     ["protect", "Protect your tablet: Skip, Skip anyway", async () => {
-      await p.click(BOTTOM_RIGHT);
+      await k("shift+tab shift+tab enter");
       await wait(4);
-      await p.click(PROTECT_SKIP_ANYWAY);
+      await k("tab enter");
       await wait(10, "for Google services");
     }],
-    ["google", "Google services: usage and diagnostic data off, Accept", async () => {
-      await p.click(BOTTOM_RIGHT);
-      await wait(5);
-      await p.click(GOOGLE_DIAGNOSTICS);
-      await wait(3);
-      await p.click(BOTTOM_RIGHT);
-      await wait(5);
-      await p.click(BOTTOM_RIGHT);
+    ["google", "Google services: More, More, Accept", async () => {
+      await k("shift+tab*3 enter");
+      await wait(4);
+      await k("enter");
+      await wait(4);
+      await k("enter");
       await wait(10, "for Samsung services");
     }],
     ["samsung", "Samsung services: Auto Blocker off (it blocks USB commands), extras off, Agree", async () => {
-      for (const xy of SAMSUNG_TICKS) {
-        await p.click(xy);
-        await wait(2);
-      }
-      await p.click(BOTTOM_RIGHT);
-      await wait(9);
-      await p.click(BOTTOM_RIGHT);
+      await k("space tab space tab space");
+      await wait(2);
+      await k("tab enter");
       await wait(10, "for Display mode");
     }],
     ["display", "Display mode: Light, Next", async () => {
-      await p.click(BOTTOM_RIGHT);
+      await k("shift+tab shift+tab enter");
       await wait(22, "for 'You're all set up'");
     }],
     ["done", "You're all set up: Home (the tablet drops off USB and comes back)", async () => {
       p.quiet(2e4);
-      await p.click(HOME_BUTTON);
-      await wait(20, "for the tablet to come back on USB");
+      await k("tab tab enter");
       await p.reconnect({ onReplug: ui2.replug });
       ui2.replugDone();
     }],
@@ -6219,6 +6198,8 @@ var Setup = class {
         /No networks/.test(await this.sh("cmd wifi list-networks")) ? this.ui.ok("Wi-Fi networks forgotten (second try)") : this.ui.warn("a Wi-Fi network is still saved: Settings > Connections > Wi-Fi, forget it");
       }
     }
+    const locale = (await this.sh("getprop persist.sys.locale").catch(() => "")).trim() || await this.get("system", "system_locales");
+    /^en[-_]US/i.test(locale) ? this.ui.ok("language: English (United States)") : this.ui.warn(`the tablet's language is ${locale || "unknown"}, not English (United States): Settings > General management > Language, add English (United States) and drag it to the top`);
     const pkg = this.decaidPkg || "net.tadel.reaprime";
     /Events injected/.test(await this.sh(`monkey -p ${pkg} -c android.intent.category.LAUNCHER 1 2>&1`).catch(() => "")) ? this.ui.ok("Decaid launched: check it opens") : this.ui.warn("Decaid didn't launch");
   }

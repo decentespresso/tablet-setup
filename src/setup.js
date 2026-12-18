@@ -605,6 +605,10 @@ export class Setup {
         /No networks/.test(await this.sh("cmd wifi list-networks")) ? this.ui.ok("Wi-Fi networks forgotten (second try)") : this.ui.warn("a Wi-Fi network is still saved: Settings > Connections > Wi-Fi, forget it");
       }
     }
+    // The wizard's language is picked by counting rows: check it took.
+    const locale = (await this.sh("getprop persist.sys.locale").catch(() => "")).trim() || (await this.get("system", "system_locales"));
+    /^en[-_]US/i.test(locale) ? this.ui.ok("language: English (United States)")
+      : this.ui.warn(`the tablet's language is ${locale || "unknown"}, not English (United States): Settings > General management > Language, add English (United States) and drag it to the top`);
     const pkg = this.decaidPkg || "net.tadel.reaprime";
     /Events injected/.test(await this.sh(`monkey -p ${pkg} -c android.intent.category.LAUNCHER 1 2>&1`).catch(() => "")) ? this.ui.ok("Decaid launched: check it opens") : this.ui.warn("Decaid didn't launch");
   }

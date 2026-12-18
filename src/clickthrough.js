@@ -1,18 +1,9 @@
-// Samsung's setup wizard, Developer options and USB debugging, clicked through with the USB mouse
-// (port of clickthrough.py). Nothing can see the screen at this point, so every step is a click at
-// a position measured on a fresh SM-X210 (One UI 8, landscape 1920x1200), then a generous wait.
+// Samsung's setup wizard (USB keyboard), then Developer options and USB debugging (USB mouse: port of
+// clickthrough.py). Nothing can see the screen at this point, so every step is keys or a click at a
+// position measured on a fresh SM-X210 (landscape 1920x1200), then a generous wait.
 import { sleep } from "./aoa.js";
 import { Tablet, findAdbDevice } from "./adb.js";
 
-const BOTTOM_RIGHT = [1708, 1046];   // the wizard's Next / Agree / Skip / More / Accept button
-const LANGUAGE = [955, 814], LANG_SCROLL = -13, ENGLISH_US = [917, 916], LANG_OK = [1090, 1116], START = [957, 918];
-const EULA = [1050, 283], PRIVACY = [1051, 480];
-const SET_UP_MANUALLY = [1372, 1071];
-const WIFI_SKIP_DIALOG = [1145, 1043];
-const PROTECT_SKIP_ANYWAY = [1074, 1044];
-const GOOGLE_DIAGNOSTICS = [1711, 431];
-const SAMSUNG_TICKS = [[1050, 283], [1050, 600], [1051, 824]];   // Auto Blocker, Customization, Personal data
-const HOME_BUTTON = [958, 972];
 const LEFT_PANE = [220, 640], RIGHT_PANE = [1300, 700], PANE_GAP = [800, 300];
 const LAST_LEFT_ROW = [220, 1040];
 const SOFTWARE_INFO = [1044, 794], BUILD_NUMBER = [989, 675];
@@ -21,43 +12,54 @@ const STAY_AWAKE = [1786, 668], DEV_SCROLL = 14, USB_DEBUG_ROW = [1004, 821];
 
 export function steps(p, ui) {
   const wait = async (s, why) => { if (why) ui.log(`  waiting ${s}s ${why}`); await sleep(s * 1000); };
+  // The wizard is answered with keys, not clicks: keys don't depend on where a button is drawn, and
+  // they work in any language. "up*40" = Up 40 times. Worked out 2026-12-18 on an SM-X210 erased to
+  // Android 15 (it came up in Traditional Chinese), and from German. Two things to know: on the
+  // two-pane screens the first Shift+Tab lands on the left title panel and the second on the
+  // bottom-right button (Next / Skip / More), so Shift+Tab is used to reach it whatever the list
+  // above holds (Wi-Fi networks); and the language list is walked from its top, so where it starts
+  // doesn't matter.
+  const k = (spec) => p.keys(...spec.split(" ").flatMap((t) => { const [n, c] = t.split("*"); return Array(Number(c || 1)).fill(n); }));
   return [
     ["welcome", "First page: language English (United States), then Start", async () => {
-      await p.click(LANGUAGE); await wait(2);
-      await p.wheel(LANGUAGE, LANG_SCROLL); await wait(1);
-      await p.click(ENGLISH_US); await wait(1);
-      await p.click(LANG_OK); await wait(3);
-      await p.click(START); await wait(6, "for the terms page");
+      // Tab = the language box, Enter opens the list; Up x40 = top of the list; English (United
+      // States) is 23 rows down; Enter picks it; from the top row Shift+Tab wraps round to OK.
+      await k("tab enter"); await wait(2);
+      await k("up*40 down*23 enter"); await wait(1);
+      await k("up*40 shift+tab enter"); await wait(4);
+      await k("tab tab enter"); await wait(6, "for the terms page");     // language box, Start
     }],
-    ["terms", "For your review: licence and privacy ticked, diagnostic data off, Agree", async () => {
-      await p.click(EULA); await wait(1); await p.click(PRIVACY); await wait(1);
-      await p.click(BOTTOM_RIGHT); await wait(14, "for Easy setup");
+    ["terms", "For your review: licence and privacy ticked, Agree", async () => {
+      // the licence row has the focus; each row is row + its arrow, so Tab Tab to the next row
+      await k("space tab tab space"); await wait(1);
+      await k("tab*5 enter"); await wait(14, "for Easy setup");
     }],
     ["easy_setup", "Easy setup with another device: Set up manually", async () => {
-      await p.click(SET_UP_MANUALLY); await wait(12, "for the Wi-Fi list");
+      await k("tab*3 enter"); await wait(12, "for the Wi-Fi list");
     }],
     ["wifi", "Wi-Fi: Skip (joined later over adb)", async () => {
-      await p.click(BOTTOM_RIGHT); await wait(4); await p.click(WIFI_SKIP_DIALOG); await wait(9, "for Date & time");
+      await k("shift+tab shift+tab enter"); await wait(4);
+      await k("tab enter"); await wait(9, "for Date & time");            // "Skip Wi-Fi setup?" Skip
     }],
-    ["date_time", "Date & time: Next", async () => { await p.click(BOTTOM_RIGHT); await wait(9, "for Protect your tablet"); }],
+    ["date_time", "Date & time: Next", async () => { await k("shift+tab shift+tab enter"); await wait(9, "for Protect your tablet"); }],
     ["protect", "Protect your tablet: Skip, Skip anyway", async () => {
-      await p.click(BOTTOM_RIGHT); await wait(4); await p.click(PROTECT_SKIP_ANYWAY); await wait(10, "for Google services");
+      await k("shift+tab shift+tab enter"); await wait(4);
+      await k("tab enter"); await wait(10, "for Google services");
     }],
-    ["google", "Google services: usage and diagnostic data off, Accept", async () => {
-      await p.click(BOTTOM_RIGHT); await wait(5);
-      await p.click(GOOGLE_DIAGNOSTICS); await wait(3);
-      await p.click(BOTTOM_RIGHT); await wait(5);
-      await p.click(BOTTOM_RIGHT); await wait(10, "for Samsung services");
+    ["google", "Google services: More, More, Accept", async () => {
+      // three stops here: the left text holds a Privacy Policy link
+      await k("shift+tab*3 enter"); await wait(4);
+      await k("enter"); await wait(4);
+      await k("enter"); await wait(10, "for Samsung services");
     }],
     ["samsung", "Samsung services: Auto Blocker off (it blocks USB commands), extras off, Agree", async () => {
-      for (const xy of SAMSUNG_TICKS) { await p.click(xy); await wait(2); }
-      await p.click(BOTTOM_RIGHT); await wait(9);
-      await p.click(BOTTOM_RIGHT); await wait(10, "for Display mode");
+      await k("space tab space tab space"); await wait(2);              // the three cards, top one has the focus
+      await k("tab enter"); await wait(10, "for Display mode");
     }],
-    ["display", "Display mode: Light, Next", async () => { await p.click(BOTTOM_RIGHT); await wait(22, "for 'You're all set up'"); }],
+    ["display", "Display mode: Light, Next", async () => { await k("shift+tab shift+tab enter"); await wait(22, "for 'You're all set up'"); }],
     ["done", "You're all set up: Home (the tablet drops off USB and comes back)", async () => {
       p.quiet(20000);
-      await p.click(HOME_BUTTON); await wait(20, "for the tablet to come back on USB");
+      await k("tab tab enter");                                          // the picture, then Home await wait(20, "for the tablet to come back on USB");
       await p.reconnect({ onReplug: ui.replug });
       ui.replugDone();
     }],
