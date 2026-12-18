@@ -1,0 +1,49 @@
+# Decent tablet setup
+
+**Use it:** https://decentespresso.github.io/tablet-setup/ in Google Chrome or Microsoft Edge on a computer.
+
+This page sets up a Samsung tablet for a Decent espresso machine over a USB-C cable, with nobody touching the tablet. It takes a factory-fresh tablet, or erases one that has been used, and leaves it with:
+
+- the latest Samsung software
+- Decaid and the Decent Help app, alone on the home screen, with the machine's wallpaper
+- no lock screen, a long screen timeout, and no unneeded Samsung and Google apps
+- the side button's long press opening the power-off menu (not an assistant)
+
+It works in Chrome because Chrome can talk to USB devices (WebUSB). There's nothing to install.
+
+## Tablets it knows
+
+| Tablet | Models | Samsung software | Machine |
+|---|---|---|---|
+| Galaxy Tab A9+ | SM-X210, SM-X216 | One UI 8 (Android 16) | Bengle |
+
+Other tablets are refused, because each model and each Samsung software version has its own setup screens, at their own positions. To add one, measure its setup screens and add a profile in `src/probe.js` and `src/clickthrough.js`.
+
+## How it works
+
+1. **Identify:** before anything else, the page reads the tablet's model and Samsung software over USB (MTP), and refuses a tablet it has no profile for.
+2. **Erase:** if the tablet has already been set up, the page offers to factory-reset it first.
+3. **Setup screens:** the page registers a USB keyboard and mouse on the tablet (Android Open Accessory 2) and clicks through Samsung's first-start screens at measured positions. Then it turns on USB debugging (`src/aoa.js`, `src/clickthrough.js`).
+4. **Setup steps:** it allows USB debugging for itself and uses adb from the browser ([Tango](https://github.com/yume-chan/ya-webadb)) to run the steps: Wi-Fi, Samsung update, app removal, Decaid, Decent Help, settings, Chrome's first run, home screen (`src/adb.js`, `src/setup.js`, `src/ui.js`).
+
+- **Decaid:** the latest Decaid release comes through Decent's mirror at fast.decentespresso.com, because GitHub's download server doesn't let web pages read its files. Its SHA-256 checksum is checked against the release.
+- **Wi-Fi:** the Wi-Fi name and password are kept in the browser and sent only to the tablet.
+
+## Decent Help app
+
+`help-app/` is a tiny Android app: an icon that opens https://decentespresso.com/help, and the wallpaper. `help-app/build.sh` builds and signs it. The signing key (`help-release.jks` + `help-release.pass`) is not in this repository, and updates must be signed with the same key. Copy the built `decent-help.apk` to the top folder, where the page loads it from.
+
+## Working on it
+
+```
+npm install
+npm run build            # src/ -> dist/app.js (commit dist/app.js: GitHub Pages serves this folder as is)
+python3 dev-server.py    # http://127.0.0.1:8790/   add ?dev for a "start at step" menu
+```
+
+- **Test server:** `dev-server.py` passes Decaid's release files through from GitHub. If there's a `wifi.conf` next to it (`WIFI_SSID=`, `WIFI_PASS=`, never committed), it uses that Wi-Fi when none is typed in.
+- **Mac adb server:** stop it first (`adb kill-server`). If it runs, it holds the tablet and Chrome can't use it. `adb devices` starts it again.
+- **Device picker:** the first time, a person must pick the tablet in Chrome's list. Chrome closes that list by itself when a browser extension is driving the tab.
+- **Jammed USB:** the tablet's USB can jam right after USB debugging is switched on. The page gives up on any USB request after 5 seconds and asks for a replug. If that isn't enough, restart the tablet.
+
+Licence: GPL-3.0.

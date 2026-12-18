@@ -1,0 +1,7 @@
+node_modules/
+wifi.conf
+*.jks
+*.pass
+*.idsig
+help-app/build/
+help-app/decent-help.apk
