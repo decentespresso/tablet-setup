@@ -18,7 +18,6 @@ const LAST_LEFT_ROW = [220, 1040];
 const SOFTWARE_INFO = [1044, 794], BUILD_NUMBER = [989, 675];
 const DIALOG_OK = [1506, 1049];
 const STAY_AWAKE = [1786, 668], DEV_SCROLL = 14, USB_DEBUG_ROW = [1004, 821];
-export const RSA_ALWAYS = [905, 963], RSA_ALLOW = [1092, 1041];   // the label: the circle itself missed once
 
 export function steps(p, ui) {
   const wait = async (s, why) => { if (why) ui.log(`  waiting ${s}s ${why}`); await sleep(s * 1000); };
@@ -82,12 +81,14 @@ export function steps(p, ui) {
   ];
 }
 
-// Connect adb from this page, clicking "Always allow" + "Allow" on the tablet's prompt with the
-// USB mouse while it waits. Returns the Tablet.
+// Connect adb from this page, answering the tablet's "Allow USB debugging?" prompt with the USB
+// keyboard while it waits. Returns the Tablet.
 export async function connectAndAllow(p, serial, ui) {
   let tablet = null, err = null;
-  // The prompt's position depends on the app in front: a full-screen app (Decaid) has no navigation
-  // bar, so the prompt sits lower. On the home screen it's always where RSA_ALWAYS/RSA_ALLOW were measured.
+  // The prompt is answered with keys, not clicks: its position depends on the app in front (it sits
+  // lower over a full-screen app like Decaid), its keyboard order doesn't. Tab = "Always allow from
+  // this computer", Space ticks it, Tab = Cancel, Tab = Allow, Enter. Tried 2026-12-18 over Decaid and
+  // on the home screen (SM-X210, Android 16): allowed both times, and remembered.
   await p.keys("home"); await sleep(1500);
   // The clicks that turn USB debugging on were measured on one Samsung software version; on another
   // they can miss. Then the tablet never offers adb: say so at once and wait for the person to turn
@@ -112,8 +113,7 @@ export async function connectAndAllow(p, serial, ui) {
   for (let i = 0; i < 24 && !tablet && !err; i++) await sleep(500);
   if (!tablet && !err) {
     ui.log("  allowing USB debugging for this browser");
-    await p.click(RSA_ALWAYS); await sleep(1500);
-    await p.click(RSA_ALLOW); await sleep(3000);
+    await p.keys("tab", "space", "tab", "tab", "enter"); await sleep(3000);
     if (!tablet && !err) ui.log("  (if the tablet still asks \"Allow USB debugging?\": tick Always allow and tap Allow)");
   }
   await pending;

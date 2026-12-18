@@ -5198,8 +5198,6 @@ var DIALOG_OK = [1506, 1049];
 var STAY_AWAKE = [1786, 668];
 var DEV_SCROLL = 14;
 var USB_DEBUG_ROW = [1004, 821];
-var RSA_ALWAYS = [905, 963];
-var RSA_ALLOW = [1092, 1041];
 function steps(p, ui2) {
   const wait = async (s, why) => {
     if (why) ui2.log(`  waiting ${s}s ${why}`);
@@ -5332,9 +5330,7 @@ async function connectAndAllow(p, serial, ui2) {
   for (let i = 0; i < 24 && !tablet && !err; i++) await sleep(500);
   if (!tablet && !err) {
     ui2.log("  allowing USB debugging for this browser");
-    await p.click(RSA_ALWAYS);
-    await sleep(1500);
-    await p.click(RSA_ALLOW);
+    await p.keys("tab", "space", "tab", "tab", "enter");
     await sleep(3e3);
     if (!tablet && !err) ui2.log('  (if the tablet still asks "Allow USB debugging?": tick Always allow and tap Allow)');
   }
