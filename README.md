@@ -13,6 +13,31 @@ This page sets up a Samsung tablet for a Decent espresso machine over a USB-C ca
 
 It works in Chrome because Chrome can talk to USB devices (WebUSB). There's nothing to install.
 
+## On Linux
+
+Tested on Ubuntu with Google Chrome (2026-12-18, SM-X210 tablets on Android 15 and 16). Two things
+need doing once, by someone who can use `sudo`:
+
+1. Let Chrome use Samsung tablets. Without this rule Chrome lists the tablet but can't open it:
+
+   ```
+   echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="04e8", MODE="0660", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/51-android.rules
+   sudo udevadm control --reload-rules
+   ```
+
+   Then unplug the tablet and plug it back in.
+
+2. Stop the desktop from opening the tablet as a phone (GNOME's gvfs MTP service). It takes the
+   tablet's USB connection, so the page can't read the tablet's model, and the "Allow USB
+   debugging?" step can stall:
+
+   ```
+   sudo chmod -x /usr/libexec/gvfsd-mtp /usr/libexec/gvfs-mtp-volume-monitor && pkill -f 'gvfs.*mtp'
+   ```
+
+   (Undo: `sudo chmod +x` the same two files.) This stops the file manager from showing phones
+   and tablets plugged in over USB.
+
 ## Tablets it knows
 
 | Tablet | Models | Samsung software | Machine |
@@ -49,6 +74,6 @@ python3 dev-server.py    # http://127.0.0.1:8790/   add ?dev for a "start at ste
 - **Test server:** `dev-server.py` passes Decaid's release files through from GitHub. If there's a `wifi.conf` next to it (`WIFI_SSID=`, `WIFI_PASS=`, never committed), it uses that Wi-Fi when none is typed in.
 - **Mac adb server:** stop it first (`adb kill-server`). If it runs, it holds the tablet and Chrome can't use it. `adb devices` starts it again.
 - **Device picker:** the first time, a person must pick the tablet in Chrome's list. Chrome closes that list by itself when a browser extension is driving the tab.
-- **Jammed USB:** the tablet's USB can jam: it then refuses every USB request, and only unplugging it clears that (a USB reset from the browser doesn't). It happened when the page talked to the tablet within seconds of it coming back onto USB (while booting after an erase or a restart), and after reloading the page mid-adb. So the page leaves the tablet alone for 20 s after it arrives on USB (a minute after an erase), gives up on any USB request after 5 seconds, and asks for a replug if the tablet still refuses after 30 s. The page carries on by itself after the replug.
+- **Jammed USB:** the tablet's USB can jam: it then refuses every USB request, and only unplugging it clears that (a USB reset from the browser doesn't). It happened when the page talked to the tablet within seconds of it coming back onto USB (while booting after an erase or a restart), and after reloading the page mid-adb. Every jam seen so far was on the first contact within a few minutes of the tablet booting (adb doesn't answer then either), and none on a tablet erased from its own Settings and left a few minutes at its first screen. So the page leaves the tablet alone for 20 s after it arrives on USB (a minute after an erase), gives up on any USB request after 5 seconds, and asks for a replug if the tablet still refuses after 30 s. The page carries on by itself after the replug.
 
 Licence: GPL-3.0.
