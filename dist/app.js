@@ -5281,6 +5281,12 @@ function steps(p, ui2) {
     if (why) ui2.log(`  waiting ${s}s ${why}`);
     await sleep(s * 1e3);
   };
+  const wakeUp = async () => {
+    await p.do(() => p.wake());
+    await sleep(800);
+    await p.do(() => p.wake());
+    await sleep(1500);
+  };
   const SLOW = 300;
   const k = async (spec) => {
     await p.responsive();
@@ -5368,6 +5374,7 @@ function steps(p, ui2) {
       ui2.replugDone();
     }],
     ["settings", "Settings: About tablet > Software information > Build number x8", async () => {
+      await wakeUp();
       await p.keys("meta+i");
       await wait(5, "for Settings");
       await p.click(PANE_GAP);
@@ -5386,6 +5393,7 @@ function steps(p, ui2) {
       await wait(3);
     }],
     ["usb_debugging", "Developer options: Stay awake on, USB debugging on", async () => {
+      await wakeUp();
       await p.wheel(LEFT_PANE, -40);
       await wait(3);
       await p.click(LAST_LEFT_ROW);
@@ -5410,6 +5418,10 @@ function steps(p, ui2) {
 }
 async function connectAndAllow(p, serial, ui2, { quick = false, redo = null } = {}) {
   let tablet = null, err = null;
+  await p.do(() => p.wake());
+  await sleep(800);
+  await p.do(() => p.wake());
+  await sleep(1500);
   await p.keys("home");
   await sleep(1500);
   const adbOn = async () => !!await findAdbDevice(serial).catch(() => null);

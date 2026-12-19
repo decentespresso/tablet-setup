@@ -15,6 +15,9 @@ const STAY_AWAKE = [1786, 668], DEV_SCROLL = 14, USB_DEBUG_ROW = [1004, 800];
 
 export function steps(p, ui) {
   const wait = async (s, why) => { if (why) ui.log(`  waiting ${s}s ${why}`); await sleep(s * 1000); };
+  // The screen goes dark after a minute without keys (the USB waits send none), and then the first
+  // key only wakes it: two wake taps first, so the step's first key isn't lost (2026-12-19).
+  const wakeUp = async () => { await p.do(() => p.wake()); await sleep(800); await p.do(() => p.wake()); await sleep(1500); };
   // The wizard is answered with keys, not clicks: keys don't depend on where a button is drawn, and
   // they work in any language. "up*40" = Up 40 times. Worked out 2026-12-18 on an SM-X210 erased on
   // Android 16, X210XXSEEZK3 (it came up in Traditional Chinese), and from German. Two things to know: on the
@@ -100,6 +103,7 @@ export function steps(p, ui) {
       ui.replugDone();
     }],
     ["settings", "Settings: About tablet > Software information > Build number x8", async () => {
+      await wakeUp();
       await p.keys("meta+i"); await wait(5, "for Settings");
       await p.click(PANE_GAP); await wait(2);            // closes the "Show multiple apps together" hint
       await p.wheel(LEFT_PANE, -40); await wait(3);      // left list to the bottom: its last rows sit still
@@ -110,6 +114,7 @@ export function steps(p, ui) {
       await k("tab tab enter"); await wait(3);           // "Allow development settings?": OK
     }],
     ["usb_debugging", "Developer options: Stay awake on, USB debugging on", async () => {
+      await wakeUp();
       await p.wheel(LEFT_PANE, -40); await wait(3);      // Developer options is now the last row
       await p.click(LAST_LEFT_ROW); await wait(4);
       await p.click(STAY_AWAKE); await wait(2);
@@ -143,6 +148,7 @@ export async function connectAndAllow(p, serial, ui, { quick = false, redo = nul
   // lower over a full-screen app like Decaid), its keyboard order doesn't. Tab = "Always allow from
   // this computer", Space ticks it, Tab = Cancel, Tab = Allow, Enter. Tried 2026-12-18 over Decaid and
   // on the home screen (SM-X210, Android 16): allowed both times, and remembered.
+  await p.do(() => p.wake()); await sleep(800); await p.do(() => p.wake()); await sleep(1500);
   await p.keys("home"); await sleep(1500);
   // The clicks that turn USB debugging on were measured on one Samsung software version; on another
   // they can miss. Then the tablet never offers adb: say so at once and wait for the person to turn
