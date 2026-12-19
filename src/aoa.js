@@ -33,7 +33,9 @@ navigator.usb?.addEventListener("connect", (e) => arrived.set(e.device.serialNum
 // When each tablet last came onto USB or left it.
 const changed = new Map();
 for (const ev of ["connect", "disconnect"]) navigator.usb?.addEventListener(ev, (e) => changed.set(e.device.serialNumber, Date.now()));
-const SETTLE = 20000;
+// A minute: on 2026-12-19 a first contact 12 s, 20 s and 36 s after the tablet came onto USB (boot or
+// plug-in) jammed it, and every contact a minute or more after arrival worked.
+const SETTLE = 60000;
 const LONG = 60000;      // time allowed for opening the tablet and registering the keyboard
 
 export const within = (ms, p, msg) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(msg)), ms))]);
@@ -105,8 +107,10 @@ export class Pad {
       try {
         const d = await this.find();
         if (!d) throw new Error("not on USB");
-        const age = Date.now() - (arrived.get(d.serialNumber) || 0);
-        if (age < SETTLE) { this.log(`   the tablet just came back on USB: waiting ${Math.ceil((SETTLE - age) / 1000)}s`); await sleep(SETTLE - age); continue; }
+        // Plugged in before this page was open: when it arrived isn't known, so count from now.
+        if (!arrived.has(d.serialNumber)) arrived.set(d.serialNumber, Date.now());
+        const age = Date.now() - arrived.get(d.serialNumber);
+        if (age < SETTLE) { this.log(`   letting the tablet settle on USB: waiting ${Math.ceil((SETTLE - age) / 1000)}s`); await sleep(SETTLE - age); continue; }
         await this.attach(d);
         if (told) { this.log("   the tablet takes the USB keyboard again"); this.onBack?.(); }
         return;

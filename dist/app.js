@@ -32,7 +32,7 @@ var arrived = /* @__PURE__ */ new Map();
 navigator.usb?.addEventListener("connect", (e) => arrived.set(e.device.serialNumber, Date.now()));
 var changed = /* @__PURE__ */ new Map();
 for (const ev of ["connect", "disconnect"]) navigator.usb?.addEventListener(ev, (e) => changed.set(e.device.serialNumber, Date.now()));
-var SETTLE = 2e4;
+var SETTLE = 6e4;
 var LONG = 6e4;
 var within = (ms, p, msg) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(msg)), ms))]);
 var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -105,9 +105,10 @@ var Pad = class {
       try {
         const d = await this.find();
         if (!d) throw new Error("not on USB");
-        const age = Date.now() - (arrived.get(d.serialNumber) || 0);
+        if (!arrived.has(d.serialNumber)) arrived.set(d.serialNumber, Date.now());
+        const age = Date.now() - arrived.get(d.serialNumber);
         if (age < SETTLE) {
-          this.log(`   the tablet just came back on USB: waiting ${Math.ceil((SETTLE - age) / 1e3)}s`);
+          this.log(`   letting the tablet settle on USB: waiting ${Math.ceil((SETTLE - age) / 1e3)}s`);
           await sleep(SETTLE - age);
           continue;
         }
