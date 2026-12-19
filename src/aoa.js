@@ -143,6 +143,9 @@ export class Pad {
     }
   }
 
+  // Has the tablet left USB or come back since time t?
+  changedSince(t) { return (changed.get(this.serial) || 0) > t; }
+
   async reconnect(opts) {
     try { for (const id of [KBD, REL, CONS]) await this.ctl(UNREGISTER_HID, id); } catch {}
     await this.settleInflight();

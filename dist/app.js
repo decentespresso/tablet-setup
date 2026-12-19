@@ -148,6 +148,10 @@ var Pad = class {
       await sleep(1e3);
     }
   }
+  // Has the tablet left USB or come back since time t?
+  changedSince(t) {
+    return (changed.get(this.serial) || 0) > t;
+  }
   async reconnect(opts) {
     try {
       for (const id of [KBD, REL, CONS]) await this.ctl(UNREGISTER_HID, id);
@@ -5393,11 +5397,12 @@ function steps(p, ui2) {
       await p.click(USB_DEBUG_ROW);
       await wait(3);
       p.quiet(15e4);
+      const t = Date.now();
       await k("tab tab enter");
       await wait(5);
       ui2.log("   waiting until the tablet has stayed on USB for 30s");
       await p.waitForQuietUsb(3e4, 12e4);
-      await p.reconnect({ onReplug: ui2.replug });
+      if (p.changedSince(t)) await p.reconnect({ onReplug: ui2.replug });
       p.quiet(0);
       ui2.replugDone();
     }]
