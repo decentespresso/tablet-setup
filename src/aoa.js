@@ -101,7 +101,14 @@ export class Pad {
 
   // Wait for the tablet and register the keyboard again (after it re-enumerates).
   // Every reconnect, also the one in the middle of a step, asks for a replug if it takes too long.
-  async connect({ replugAfter = 30000, onReplug = this.onReplug } = {}) {
+  // One reconnect at a time: a failed request's own reconnect ran beside the step's reconnect, both
+  // opened the device and sent keyboard requests at once, and the tablet jammed (2026-12-19, Mac).
+  connect(opts) {
+    if (!this.connecting) this.connecting = this.connectOnce(opts).finally(() => { this.connecting = null; });
+    return this.connecting;
+  }
+
+  async connectOnce({ replugAfter = 30000, onReplug = this.onReplug } = {}) {
     const t0 = Date.now(); let told = false;
     for (;;) {
       try {
@@ -147,6 +154,7 @@ export class Pad {
   changedSince(t) { return (changed.get(this.serial) || 0) > t; }
 
   async reconnect(opts) {
+    if (this.connecting) return this.connecting;     // one is under way: don't close the device under it
     try { for (const id of [KBD, REL, CONS]) await this.ctl(UNREGISTER_HID, id); } catch {}
     await this.settleInflight();
     try { await this.dev.close(); } catch {}
