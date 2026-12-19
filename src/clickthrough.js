@@ -137,7 +137,7 @@ export function steps(p, ui) {
 // keyboard while it waits. Returns the Tablet.
 // quick: give up after ~15 s when the tablet never even asks (a freshly erased tablet offers adb on
 // USB while its setup screens show, but adb doesn't answer until they're done).
-export async function connectAndAllow(p, serial, ui, { quick = false } = {}) {
+export async function connectAndAllow(p, serial, ui, { quick = false, redo = null } = {}) {
   let tablet = null, err = null;
   // The prompt is answered with keys, not clicks: its position depends on the app in front (it sits
   // lower over a full-screen app like Decaid), its keyboard order doesn't. Tab = "Always allow from
@@ -149,6 +149,12 @@ export async function connectAndAllow(p, serial, ui, { quick = false } = {}) {
   // it on, rather than click "Allow" on a screen that doesn't have it.
   const adbOn = async () => !!(await findAdbDevice(serial).catch(() => null));
   for (let i = 0; i < 20 && !(await adbOn()); i++) await sleep(1500);
+  // Once more by itself first: a USB jam right at its OK, cleared by a replug, leaves it off.
+  if (!(await adbOn()) && redo) {
+    ui.log("   USB debugging is still off: turning it on again");
+    await redo(); await p.keys("home"); await sleep(1500);
+    for (let i = 0; i < 20 && !(await adbOn()); i++) await sleep(1500);
+  }
   if (!(await adbOn())) {
     ui.stuck("USB debugging didn't turn on. On the tablet: Settings \u203a Developer options \u203a USB debugging on. " +
       "No Developer options? Settings \u203a About tablet \u203a Software information: tap Build number 7 times first. The page carries on by itself.");

@@ -5408,12 +5408,19 @@ function steps(p, ui2) {
     }]
   ];
 }
-async function connectAndAllow(p, serial, ui2, { quick = false } = {}) {
+async function connectAndAllow(p, serial, ui2, { quick = false, redo = null } = {}) {
   let tablet = null, err = null;
   await p.keys("home");
   await sleep(1500);
   const adbOn = async () => !!await findAdbDevice(serial).catch(() => null);
   for (let i = 0; i < 20 && !await adbOn(); i++) await sleep(1500);
+  if (!await adbOn() && redo) {
+    ui2.log("   USB debugging is still off: turning it on again");
+    await redo();
+    await p.keys("home");
+    await sleep(1500);
+    for (let i = 0; i < 20 && !await adbOn(); i++) await sleep(1500);
+  }
   if (!await adbOn()) {
     ui2.stuck("USB debugging didn't turn on. On the tablet: Settings \u203A Developer options \u203A USB debugging on. No Developer options? Settings \u203A About tablet \u203A Software information: tap Build number 7 times first. The page carries on by itself.");
     ui2.allowQuiet(30 * 6e4);
@@ -6838,7 +6845,12 @@ $("start").onclick = async () => {
         await fn();
       }
       ui.say("Connecting adb");
-      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui);
+      const redo = async () => {
+        await pad.keys("meta+i");
+        await sleep(5e3);
+        await clicks.find(([k]) => k === "usb_debugging")[2]();
+      };
+      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { redo });
       if (!known2 && !info) {
         const s = await new Setup(tablet, ui, {}).state(), profile = profileFor(s.model);
         ui.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
