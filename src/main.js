@@ -241,7 +241,11 @@ $("start").onclick = async () => {
       let ci = clicks.findIndex(([k]) => k === from); if (ci < 0) ci = 0;
       for (const [, title, fn] of clicks.slice(ci)) { ui.say(title); await fn(); }
       ui.say("Connecting adb");
-      const redo = async () => { await pad.keys("meta+i"); await sleep(5000); await clicks.find(([k]) => k === "usb_debugging")[2](); };
+      const step = (key) => clicks.find(([k]) => k === key)[2];
+      const redo = [
+        ["turning it on again in Developer options", async () => { await pad.keys("meta+i"); await sleep(5000); await step("usb_debugging")(); }],
+        ["Developer options isn't there yet: Build number first", async () => { await step("settings")(); await step("usb_debugging")(); }],
+      ];
       tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { redo });
       if (!known && !info) {
         const s = await new Setup(tablet, ui, {}).state(), profile = profileFor(s.model);

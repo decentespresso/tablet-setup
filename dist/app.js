@@ -5414,9 +5414,10 @@ async function connectAndAllow(p, serial, ui2, { quick = false, redo = null } = 
   await sleep(1500);
   const adbOn = async () => !!await findAdbDevice(serial).catch(() => null);
   for (let i = 0; i < 20 && !await adbOn(); i++) await sleep(1500);
-  if (!await adbOn() && redo) {
-    ui2.log("   USB debugging is still off: turning it on again");
-    await redo();
+  for (const [why, attempt] of redo || []) {
+    if (await adbOn()) break;
+    ui2.log(`   USB debugging is still off: ${why}`);
+    await attempt();
     await p.keys("home");
     await sleep(1500);
     for (let i = 0; i < 20 && !await adbOn(); i++) await sleep(1500);
@@ -6845,11 +6846,18 @@ $("start").onclick = async () => {
         await fn();
       }
       ui.say("Connecting adb");
-      const redo = async () => {
-        await pad.keys("meta+i");
-        await sleep(5e3);
-        await clicks.find(([k]) => k === "usb_debugging")[2]();
-      };
+      const step = (key) => clicks.find(([k]) => k === key)[2];
+      const redo = [
+        ["turning it on again in Developer options", async () => {
+          await pad.keys("meta+i");
+          await sleep(5e3);
+          await step("usb_debugging")();
+        }],
+        ["Developer options isn't there yet: Build number first", async () => {
+          await step("settings")();
+          await step("usb_debugging")();
+        }]
+      ];
       tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { redo });
       if (!known2 && !info) {
         const s = await new Setup(tablet, ui, {}).state(), profile = profileFor(s.model);

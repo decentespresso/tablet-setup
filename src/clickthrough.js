@@ -149,10 +149,13 @@ export async function connectAndAllow(p, serial, ui, { quick = false, redo = nul
   // it on, rather than click "Allow" on a screen that doesn't have it.
   const adbOn = async () => !!(await findAdbDevice(serial).catch(() => null));
   for (let i = 0; i < 20 && !(await adbOn()); i++) await sleep(1500);
-  // Once more by itself first: a USB jam right at its OK, cleared by a replug, leaves it off.
-  if (!(await adbOn()) && redo) {
-    ui.log("   USB debugging is still off: turning it on again");
-    await redo(); await p.keys("home"); await sleep(1500);
+  // Again by itself first: a USB jam right at an OK, cleared by a replug, leaves it off. redo is a list
+  // of attempts, safest first: the page can't see the screen, so the Developer options steps go first
+  // (they work only if it exists), then Build number and Developer options (Developer options missing).
+  for (const [why, attempt] of redo || []) {
+    if (await adbOn()) break;
+    ui.log(`   USB debugging is still off: ${why}`);
+    await attempt(); await p.keys("home"); await sleep(1500);
     for (let i = 0; i < 20 && !(await adbOn()); i++) await sleep(1500);
   }
   if (!(await adbOn())) {
