@@ -69,11 +69,15 @@ async function waitForReset(pad, serial) {
   for (let i = 0; i < 60 && (await present()); i++) await sleep(2000);
   ui.log("   the tablet is erasing itself (a few minutes)"); ui.allowQuiet(15 * 60000);
   for (let i = 0; i < 300 && !(await present()); i++) await sleep(2000);
-  ui.log("   back on USB: waiting for the first setup screen");
+  ui.log("   back on USB: waiting for the first setup screen (a few minutes)");
+  const back = Date.now();
   // It drops off USB again while it starts up, and talking to it in that time jams its USB keyboard
   // until it's unplugged. So wait until it has stayed on USB for a full minute, counting every drop
   // (a short one fell between two looks at the device list, 2026-12-19 on the Mac).
   await pad.waitForQuietUsb(60000, 10 * 60000);
+  // And at least 4 minutes after it came back: a first keyboard request 70 s after its last drop
+  // still jammed it (2026-12-19, Mac), and tablets left a few minutes at the first screen never did.
+  while (Date.now() - back < 4 * 60000) await sleep(5000);
   await sleep(10000);
   await pad.connect(); banner(null);
   pad.startKeepAwake();

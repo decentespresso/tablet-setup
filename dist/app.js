@@ -6660,8 +6660,10 @@ async function waitForReset(pad, serial) {
   ui.log("   the tablet is erasing itself (a few minutes)");
   ui.allowQuiet(15 * 6e4);
   for (let i = 0; i < 300 && !await present(); i++) await sleep(2e3);
-  ui.log("   back on USB: waiting for the first setup screen");
+  ui.log("   back on USB: waiting for the first setup screen (a few minutes)");
+  const back = Date.now();
   await pad.waitForQuietUsb(6e4, 10 * 6e4);
+  while (Date.now() - back < 4 * 6e4) await sleep(5e3);
   await sleep(1e4);
   await pad.connect();
   banner(null);
