@@ -71,12 +71,9 @@ async function waitForReset(pad, serial) {
   for (let i = 0; i < 300 && !(await present()); i++) await sleep(2000);
   ui.log("   back on USB: waiting for the first setup screen");
   // It drops off USB again while it starts up, and talking to it in that time jams its USB keyboard
-  // until it's unplugged. So wait until it has stayed on USB for a full minute.
-  let since = Date.now();
-  for (const t0 = Date.now(); Date.now() - since < 60000 && Date.now() - t0 < 10 * 60000; ) {
-    await sleep(2000);
-    if (!(await present())) { since = Date.now(); while (!(await present()) && Date.now() - t0 < 10 * 60000) await sleep(2000); since = Date.now(); }
-  }
+  // until it's unplugged. So wait until it has stayed on USB for a full minute, counting every drop
+  // (a short one fell between two looks at the device list, 2026-12-19 on the Mac).
+  await pad.waitForQuietUsb(60000, 10 * 60000);
   await sleep(10000);
   await pad.connect(); banner(null);
   pad.startKeepAwake();

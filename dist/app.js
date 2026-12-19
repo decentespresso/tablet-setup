@@ -6620,15 +6620,7 @@ async function waitForReset(pad, serial) {
   ui.allowQuiet(15 * 6e4);
   for (let i = 0; i < 300 && !await present(); i++) await sleep(2e3);
   ui.log("   back on USB: waiting for the first setup screen");
-  let since = Date.now();
-  for (const t0 = Date.now(); Date.now() - since < 6e4 && Date.now() - t0 < 10 * 6e4; ) {
-    await sleep(2e3);
-    if (!await present()) {
-      since = Date.now();
-      while (!await present() && Date.now() - t0 < 10 * 6e4) await sleep(2e3);
-      since = Date.now();
-    }
-  }
+  await pad.waitForQuietUsb(6e4, 10 * 6e4);
   await sleep(1e4);
   await pad.connect();
   banner(null);
