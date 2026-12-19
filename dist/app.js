@@ -5391,8 +5391,14 @@ function steps(p, ui2) {
       await wait(4);
       await p.click(USB_DEBUG_ROW);
       await wait(3);
+      p.quiet(15e4);
       await k("tab tab enter");
-      await wait(3);
+      await wait(5);
+      ui2.log("   waiting until the tablet has stayed on USB for 30s");
+      await p.waitForQuietUsb(3e4, 12e4);
+      await p.reconnect({ onReplug: ui2.replug });
+      p.quiet(0);
+      ui2.replugDone();
     }]
   ];
 }

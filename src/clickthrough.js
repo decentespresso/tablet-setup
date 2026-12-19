@@ -115,7 +115,17 @@ export function steps(p, ui) {
       await p.click(STAY_AWAKE); await wait(2);
       await p.wheel(RIGHT_PANE, -DEV_SCROLL); await wait(4);
       await p.click(USB_DEBUG_ROW); await wait(3);
-      await k("tab tab enter"); await wait(3);           // "Allow USB debugging?": OK
+      // With USB debugging on, the tablet leaves USB and comes back with its adb connection: send
+      // nothing (no keep-awake tap either) until it has stayed on USB for 30 s. A key in that drop
+      // jammed its USB keyboard (2026-12-19, Mac, through a USB hub).
+      p.quiet(150000);
+      await k("tab tab enter");                          // "Allow USB debugging?": OK
+      await wait(5);
+      ui.log("   waiting until the tablet has stayed on USB for 30s");
+      await p.waitForQuietUsb(30000, 120000);
+      await p.reconnect({ onReplug: ui.replug });
+      p.quiet(0);
+      ui.replugDone();
     }],
   ];
 }
