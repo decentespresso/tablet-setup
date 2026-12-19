@@ -5905,9 +5905,41 @@ var Setup = class {
     }
     this.ui.ok(`${n} apps removed`);
   }
+  // Install an app over adb without Google Play Protect stopping it. Once the tablet is online, Play
+  // Protect can ask "Send app for a security check?" for an app from outside the Play Store, and the
+  // install waits on that question (Decent Help, 2026-12-19, SM-X210 Android 16). So turn off its
+  // check of adb installs for the install, and press "Don't send" should the question come anyway.
+  async install(bytes, name, flags) {
+    const before = (await this.sh("settings get global verifier_verify_adb_installs").catch(() => "")).trim();
+    await this.run_("settings put global verifier_verify_adb_installs 0").catch(() => {
+    });
+    await this.run_("settings put global package_verifier_user_consent -1").catch(() => {
+    });
+    let done = false;
+    const watch = (async () => {
+      while (!done) {
+        await sleep(4e3);
+        if (done) break;
+        const nodes = await screen(this.t).catch(() => []);
+        const hit = ["Don't send", "Don\u2019t send", "Install anyway"].map((w) => nodes.find((n) => (n.text || n.desc) === w)).find(Boolean);
+        if (hit && !done) {
+          this.ui.log(`   Play Protect asked about ${name}: ${hit.text || hit.desc}`);
+          await tap(this.t, hit.x, hit.y);
+        }
+      }
+    })();
+    try {
+      return await this.t.install(bytes, name, flags);
+    } finally {
+      done = true;
+      await watch;
+      if (before && before !== "null" && before !== "0") await this.run_(`settings put global verifier_verify_adb_installs ${before}`).catch(() => {
+      });
+    }
+  }
   // ---- 3. Decaid -----------------------------------------------------------------------------
   async installDecaid() {
-    this.ui.log("   " + await this.t.install(this.o.decaid, "decaid.apk", "-r -g"));
+    this.ui.log("   " + await this.install(this.o.decaid, "decaid.apk", "-r -g"));
     const pkgs = await this.packages();
     this.decaidPkg = pkgs.has("net.tadel.reaprime") ? "net.tadel.reaprime" : [...pkgs].find((p) => /decaid/i.test(p)) || "net.tadel.reaprime";
     const ver = ((await this.sh(`dumpsys package ${this.decaidPkg}`)).match(/versionName=(\S+)/) || [])[1];
@@ -5919,7 +5951,7 @@ var Setup = class {
   }
   // ---- 4. Help app + wallpaper ---------------------------------------------------------------
   async helpAndWallpaper() {
-    this.ui.log("   " + await this.t.install(this.o.helpApk, "decent-help.apk"));
+    this.ui.log("   " + await this.install(this.o.helpApk, "decent-help.apk"));
     await this.run_("logcat -c");
     await this.run_("am start -W -n com.decentespresso.help/.SetWallpaperActivity --ez lock true");
     await sleep(2e3);
