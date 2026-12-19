@@ -6796,22 +6796,32 @@ $("start").onclick = async () => {
       }).then((b) => new Uint8Array(b))
     ]);
     pad = new Pad(ui.log, { onReplug: ui.replug, onBack: ui.replugDone });
+    pad.serial = d.serialNumber;
     window.__dev.pad = pad;
-    await pad.connect();
-    banner(null);
-    pad.startKeepAwake();
-    await pad.do(() => pad.wake());
-    await sleep(1e3);
-    await pad.do(() => pad.wake());
-    await sleep(2e3);
-    let tablet = null, known2 = null, setupFrom = from?.startsWith("s:") ? from.slice(2) : "prepare";
-    const info = await mtpInfo(pad.dev).catch(() => null);
+    const startPad = async () => {
+      await pad.connect();
+      banner(null);
+      pad.startKeepAwake();
+      await pad.do(() => pad.wake());
+      await sleep(1e3);
+      await pad.do(() => pad.wake());
+      await sleep(2e3);
+    };
+    let tablet = null, known2 = null, info = null, setupFrom = from?.startsWith("s:") ? from.slice(2) : "prepare";
     if (await findAdbDevice(d.serialNumber)) {
       ui.say("USB debugging is on: checking the tablet");
-      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true }).catch((e) => {
-        ui.log(`   adb doesn't answer (${e.message}): going through the setup screens`);
-        return null;
-      });
+      tablet = openTablet = await Tablet.connect(d.serialNumber, ui.log, { timeoutMs: 2e4, firstTryMs: 15e3 }).catch(() => null);
+      if (!tablet) ui.log("   adb doesn't answer by itself: trying with the USB keyboard");
+    }
+    if (!tablet) {
+      await startPad();
+      info = await mtpInfo(pad.dev).catch(() => null);
+      if (await findAdbDevice(d.serialNumber)) {
+        tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true }).catch((e) => {
+          ui.log(`   adb doesn't answer (${e.message}): going through the setup screens`);
+          return null;
+        });
+      }
     }
     if (tablet) {
       const probe = new Setup(tablet, ui, {}), s = await probe.state();

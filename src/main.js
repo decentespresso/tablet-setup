@@ -185,20 +185,34 @@ $("start").onclick = async () => {
       fetch(HELP_APK).then((r) => { if (!r.ok) throw new Error("Decent Help app not found"); return r.arrayBuffer(); }).then((b) => new Uint8Array(b)),
     ]);
     pad = new Pad(ui.log, { onReplug: ui.replug, onBack: ui.replugDone });
+    pad.serial = d.serialNumber;
     window.__dev.pad = pad;      // for debugging from the console
-    await pad.connect(); banner(null);
-    pad.startKeepAwake();
-    await pad.do(() => pad.wake()); await sleep(1000); await pad.do(() => pad.wake()); await sleep(2000);   // screen on
+    const startPad = async () => {
+      await pad.connect(); banner(null);
+      pad.startKeepAwake();
+      await pad.do(() => pad.wake()); await sleep(1000); await pad.do(() => pad.wake()); await sleep(2000);   // screen on
+    };
 
-    let tablet = null, known = null, setupFrom = from?.startsWith("s:") ? from.slice(2) : "prepare";
-    // Read the model over USB first, before adb touches the USB device (after a failed adb try the
-    // read failed).
-    const info = await mtpInfo(pad.dev).catch(() => null);
+    let tablet = null, known = null, info = null, setupFrom = from?.startsWith("s:") ? from.slice(2) : "prepare";
+    // A tablet with USB debugging on that already allows this browser: adb alone, no USB keyboard.
+    // Every USB keyboard jam on a set-up tablet came on its first keyboard contact (minutes after a
+    // reboot, or soon after a plug-in, 2026-12-18/19 on a Mac); adb needs no keyboard to check and
+    // erase it.
     if (await findAdbDevice(d.serialNumber)) {
       ui.say("USB debugging is on: checking the tablet");
-      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true }).catch((e) => {
-        ui.log(`   adb doesn't answer (${e.message}): going through the setup screens`); return null;
-      });
+      tablet = openTablet = await Tablet.connect(d.serialNumber, ui.log, { timeoutMs: 20000, firstTryMs: 15000 }).catch(() => null);
+      if (!tablet) ui.log("   adb doesn't answer by itself: trying with the USB keyboard");
+    }
+    if (!tablet) {
+      await startPad();
+      // Read the model over USB first, before adb touches the USB device (after a failed adb try the
+      // read failed).
+      info = await mtpInfo(pad.dev).catch(() => null);
+      if (await findAdbDevice(d.serialNumber)) {
+        tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true }).catch((e) => {
+          ui.log(`   adb doesn't answer (${e.message}): going through the setup screens`); return null;
+        });
+      }
     }
     if (tablet) {
       const probe = new Setup(tablet, ui, {}), s = await probe.state();
