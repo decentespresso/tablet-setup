@@ -5431,7 +5431,7 @@ var BR = [1720, 1100];
 var ONEUI6 = {
   finish: [960, 1030],
   wifiSkipOk: [1141, 1048],
-  protectSkipOk: [1094, 1039],
+  protectSkipOk: [1091, 1048],
   softwareInfo: [1064, 665],
   buildNumber: [989, 675],
   stayAwake: [1799, 687],
@@ -5453,7 +5453,7 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
       await wait(2);
       for (let i = 0; i < 5; i++) {
         await k("up*40");
-        if (await k("down*17") <= SLOW) break;
+        if (await k("down*21") <= SLOW) break;
         ui.log("   walking the language list again");
       }
       await k("enter");
@@ -5465,7 +5465,9 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
       await k("tab tab enter");
       await wait(12, "for the terms page");
     }],
-    ["terms", "For your review: Agree (licence and privacy come ticked)", async () => {
+    ["terms", "For your review: tick licence and privacy, Agree", async () => {
+      await k("space tab tab space");
+      await wait(1);
       await p.click(BR);
       await wait(20, "for Easy setup");
     }],
@@ -7068,8 +7070,13 @@ async function setUp(d, card, from) {
     }
     if (!tablet) {
       await startPad();
-      info = await mtpInfo(pad.dev).catch(() => null);
+      for (let i = 0; i < 4 && !info; i++) {
+        if (i) await sleep(3e3);
+        info = await mtpInfo(pad.dev).catch(() => null);
+      }
       variant = variantFor(info);
+      const force = new URLSearchParams(location.search).get("oneui");
+      if (force) variant = "oneui" + force;
       pad.gain = GAIN[variant];
       if (await findAdbDevice(d.serialNumber)) {
         tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true, variant }).catch((e) => {

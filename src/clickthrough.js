@@ -142,14 +142,14 @@ export function steps(p, ui, variant = "oneui8") {
 
 // One UI 6 (Android 14, X210XXS6CYB2: the OEM tablets), worked out 2026-12-21 with a camera on an
 // SM-X210. Differences from One UI 8: the mouse moves half as far (Pad.gain); English (United States)
-// is 17 rows down the language list; the licence and privacy boxes come ticked; the Wi-Fi screen has
+// is 21 rows down the factory language list; the Wi-Fi screen has
 // an extra button; Protect your tablet comes after Google services; no Auto Blocker card; the last
 // screen has a Finish button; no "Allow development settings?" question; USB debugging sits higher in
 // Developer options. On the two-pane screens the button at the bottom right (Agree, Skip, Next, More)
 // is clicked, not reached by keys: Tab wandered into the lists here.
 const BR = [1720, 1100];                         // the bottom-right button of every two-pane screen
 export const ONEUI6 = {
-  finish: [960, 1030], wifiSkipOk: [1141, 1048], protectSkipOk: [1094, 1039],
+  finish: [960, 1030], wifiSkipOk: [1141, 1048], protectSkipOk: [1091, 1048],
   softwareInfo: [1064, 665], buildNumber: [989, 675], stayAwake: [1799, 687], usbDebugRow: [1042, 524],
   usbDebugOk: [1499, 1046],
   // "Allow USB debugging?" for this browser: "Always allow" and Allow (keys pressed Cancel here)
@@ -165,7 +165,7 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
       await k("tab enter"); await wait(2);
       for (let i = 0; i < 5; i++) {
         await k("up*40");
-        if (await k("down*17") <= SLOW) break;
+        if (await k("down*21") <= SLOW) break;   // from the factory list (Chinese, Hong Kong at the top)
         ui.log("   walking the language list again");
       }
       await k("enter"); await wait(1);
@@ -173,7 +173,9 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
       await p.click([960, 120]); await wait(1);
       await k("tab tab enter"); await wait(12, "for the terms page");
     }],
-    ["terms", "For your review: Agree (licence and privacy come ticked)", async () => {
+    ["terms", "For your review: tick licence and privacy, Agree", async () => {
+      // Focus starts on the licence row; Tab goes row, Details, row... (unticked after an erase)
+      await k("space tab tab space"); await wait(1);
       await p.click(BR); await wait(20, "for Easy setup");
     }],
     ["easy_setup", "Easy setup with another device: Set up manually", async () => {

@@ -267,8 +267,15 @@ async function setUp(d, card, from) {
       await startPad();
       // Read the model over USB first, before adb touches the USB device (after a failed adb try the
       // read failed).
-      info = await mtpInfo(pad.dev).catch(() => null);
-      variant = variantFor(info); pad.gain = GAIN[variant];
+      // The computer's camera service (macOS ptpcamerad) may hold the interface for a moment: retry.
+      for (let i = 0; i < 4 && !info; i++) {
+        if (i) await sleep(3000);
+        info = await mtpInfo(pad.dev).catch(() => null);
+      }
+      variant = variantFor(info);
+      const force = new URLSearchParams(location.search).get("oneui");   // testing: ?oneui=6 or 8
+      if (force) variant = "oneui" + force;
+      pad.gain = GAIN[variant];
       if (await findAdbDevice(d.serialNumber)) {
         tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true, variant }).catch((e) => {
           ui.log(`   adb doesn't answer (${e.message}): going through the setup screens`); return null;
