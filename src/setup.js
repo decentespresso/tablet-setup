@@ -318,9 +318,11 @@ export class Setup {
           const level = async () => +(((await this.sh("dumpsys battery").catch(() => "")).match(/level: (\d+)/) || [])[1] || 0);
           this.ui.log(`   battery ${await level()}%: Samsung needs 20% to install; charging to 25% first`);
           await this.run_("settings put system screen_brightness 10");
+          // a computer's USB port gives ~0.5 A: a tablet at 18% stayed at 18% for an hour (2026-12-21)
           const t0 = Date.now();
-          while ((await level()) < 25 && Date.now() - t0 < 60 * 60000) await sleep(60000);
+          while ((await level()) < 25 && Date.now() - t0 < 15 * 60000) await sleep(60000);
           await this.run_("settings put system screen_brightness 255");
+          if ((await level()) < 20) { this.ui.warn(`battery still ${await level()}%: no OS update. Charge the tablet on a wall charger, then run the setup again`); return; }
           this.ui.log(`   battery ${await level()}%`);
           if (!(await openPage())) { this.ui.warn("couldn't reopen Software update after charging"); return; }
           continue;

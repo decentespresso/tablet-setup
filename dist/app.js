@@ -6106,8 +6106,12 @@ var Setup = class {
           this.ui.log(`   battery ${await level()}%: Samsung needs 20% to install; charging to 25% first`);
           await this.run_("settings put system screen_brightness 10");
           const t0 = Date.now();
-          while (await level() < 25 && Date.now() - t0 < 60 * 6e4) await sleep(6e4);
+          while (await level() < 25 && Date.now() - t0 < 15 * 6e4) await sleep(6e4);
           await this.run_("settings put system screen_brightness 255");
+          if (await level() < 20) {
+            this.ui.warn(`battery still ${await level()}%: no OS update. Charge the tablet on a wall charger, then run the setup again`);
+            return;
+          }
           this.ui.log(`   battery ${await level()}%`);
           if (!await openPage()) {
             this.ui.warn("couldn't reopen Software update after charging");
