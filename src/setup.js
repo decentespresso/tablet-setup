@@ -370,6 +370,10 @@ export class Setup {
     await this.check("system", "screen_brightness", 255, "brightness 100%, adaptive brightness off");
     await this.run_("cmd media_session volume --stream 3 --set 0"); await this.run_("cmd media_session volume --stream 1 --set 0"); this.ui.ok("media and system volume 0");
     await this.put("global", "taskbar_recent_apps_enabled", 0); await this.check("global", "taskbar_recent_apps_enabled", 0, "no recent apps in the dock");
+    // "This app is using the full screen..." over Decaid the first time it hides the buttons
+    // (seen on One UI 6, 2026-12-21): mark it as already seen.
+    await this.put("secure", "immersive_mode_confirmations", "confirmed");
+    await this.check("secure", "immersive_mode_confirmations", "confirmed", "no full-screen notice over Decaid");
     await this.put("global", "device_name", DEVICE_NAME); await this.put("system", "device_name", DEVICE_NAME); await this.put("secure", "bluetooth_name", DEVICE_NAME);
     await this.run_("svc bluetooth disable"); await sleep(2000); await this.run_("svc bluetooth enable"); await sleep(4000);
     const bt = ((await this.sh("dumpsys bluetooth_manager").catch(() => "")).match(/^\s*name:\s*(.*)$/m) || [])[1]?.trim();

@@ -6157,6 +6157,8 @@ var Setup = class {
     this.ui.ok("media and system volume 0");
     await this.put("global", "taskbar_recent_apps_enabled", 0);
     await this.check("global", "taskbar_recent_apps_enabled", 0, "no recent apps in the dock");
+    await this.put("secure", "immersive_mode_confirmations", "confirmed");
+    await this.check("secure", "immersive_mode_confirmations", "confirmed", "no full-screen notice over Decaid");
     await this.put("global", "device_name", DEVICE_NAME);
     await this.put("system", "device_name", DEVICE_NAME);
     await this.put("secure", "bluetooth_name", DEVICE_NAME);
