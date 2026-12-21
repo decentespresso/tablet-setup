@@ -13,7 +13,8 @@ const STAY_AWAKE = [1786, 668], DEV_SCROLL = 14, USB_DEBUG_ROW = [1004, 800];
 // The "Allow development settings?" and "Allow USB debugging?" pop-ups sit next to the row, in a
 // different place on each Android version: Tab Tab Enter is OK on both (Tab: Cancel, Tab: OK).
 
-export function steps(p, ui) {
+// variant: "oneui8" (Android 16, measured first) or "oneui6" (Android 14, the OEM tablets).
+export function steps(p, ui, variant = "oneui8") {
   const wait = async (s, why) => { if (why) ui.log(`  waiting ${s}s ${why}`); await sleep(s * 1000); };
   // The screen goes dark after a minute without keys (the USB waits send none), and then the first
   // key only wakes it: two wake taps first, so the step's first key isn't lost (2026-12-19).
@@ -36,6 +37,7 @@ export function steps(p, ui) {
     if (held > SLOW) ui.log(`   ! a key took ${Math.round(held)} ms to let go: the tablet may have repeated it`);
     return held;
   };
+  if (variant === "oneui6") return oneUi6(p, ui, { wait, wakeUp, k, SLOW });
   return [
     ["welcome", "First page: language English (United States), then Start", async () => {
       // Tab = the language box, Enter opens the list; Up x40 = top of the list; English (United
@@ -138,11 +140,107 @@ export function steps(p, ui) {
   ];
 }
 
+// One UI 6 (Android 14, X210XXS6CYB2: the OEM tablets), worked out 2026-12-21 with a camera on an
+// SM-X210. Differences from One UI 8: the mouse moves half as far (Pad.gain); English (United States)
+// is 17 rows down the language list; the licence and privacy boxes come ticked; the Wi-Fi screen has
+// an extra button; Protect your tablet comes after Google services; no Auto Blocker card; the last
+// screen has a Finish button; no "Allow development settings?" question; USB debugging sits higher in
+// Developer options. On the two-pane screens the button at the bottom right (Agree, Skip, Next, More)
+// is clicked, not reached by keys: Tab wandered into the lists here.
+const BR = [1720, 1100];                         // the bottom-right button of every two-pane screen
+export const ONEUI6 = {
+  finish: [960, 1030], wifiSkipOk: [1141, 1048], protectSkipOk: [1094, 1039],
+  softwareInfo: [1064, 665], buildNumber: [989, 675], stayAwake: [1799, 687], usbDebugRow: [1042, 524],
+  usbDebugOk: [1499, 1046],
+  // "Allow USB debugging?" for this browser: "Always allow" and Allow (keys pressed Cancel here)
+  allowAlways: [742, 973], allow: [1090, 1046],
+};
+function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
+  const P = ONEUI6;
+  return [
+    ["welcome", "First page: language English (United States), then Start", async () => {
+      ui.log("   waiting until the tablet has taken keys quickly for a minute");
+      await p.responsive({ need: 60, gap: 1000, maxMs: 30 * 60000 });
+      await p.click([960, 120]); await wait(1);
+      await k("tab enter"); await wait(2);
+      for (let i = 0; i < 5; i++) {
+        await k("up*40");
+        if (await k("down*17") <= SLOW) break;
+        ui.log("   walking the language list again");
+      }
+      await k("enter"); await wait(1);
+      await k("up*40 shift+tab enter"); await wait(4);
+      await p.click([960, 120]); await wait(1);
+      await k("tab tab enter"); await wait(12, "for the terms page");
+    }],
+    ["terms", "For your review: Agree (licence and privacy come ticked)", async () => {
+      await p.click(BR); await wait(20, "for Easy setup");
+    }],
+    ["easy_setup", "Easy setup with another device: Set up manually", async () => {
+      await k("tab*3 enter"); await wait(20, "for the Wi-Fi list");
+    }],
+    ["wifi", "Wi-Fi: Skip (joined later over adb)", async () => {
+      await p.click(BR); await wait(4);
+      await p.click(P.wifiSkipOk); await wait(20, "for Date & time");    // "Skip Wi-Fi setup?" Skip
+    }],
+    ["date_time", "Date & time: Next", async () => { await p.click(BR); await wait(20, "for Google services"); }],
+    ["google", "Google services: More, Accept", async () => {
+      await p.click(BR); await wait(4);
+      await p.click(BR); await wait(20, "for Protect your tablet");
+    }],
+    ["protect", "Protect your tablet: Skip, Skip anyway", async () => {
+      await p.click(BR); await wait(4);
+      await p.click(P.protectSkipOk); await wait(20, "for Samsung services");
+    }],
+    ["samsung", "Samsung service permissions: Agree (extras left off)", async () => {
+      await p.click(BR); await wait(20, "for Display mode");
+    }],
+    ["display", "Display mode: Light, Next", async () => { await p.click(BR); await wait(22, "for 'You're all set up'"); }],
+    ["done", "You're all set up: Finish (the tablet drops off USB and comes back)", async () => {
+      p.quiet(180000);
+      await p.click(P.finish);
+      await wait(20, "for the tablet to drop off USB and come back");
+      ui.log("   waiting until the tablet has stayed on USB for 30s");
+      if (!(await p.waitForQuietUsb())) ui.log("   (the tablet keeps leaving USB: carrying on)");
+      await p.reconnect({ onReplug: ui.replug });
+      p.quiet(0);
+      ui.replugDone();
+    }],
+    ["settings", "Settings: About tablet > Software information > Build number x8", async () => {
+      await wakeUp();
+      await p.keys("meta+i"); await wait(5, "for Settings");
+      await p.click(PANE_GAP); await wait(2);
+      await p.wheel(LEFT_PANE, -40); await wait(3);
+      await p.click(LAST_LEFT_ROW); await wait(3);       // About tablet
+      await p.wheel(RIGHT_PANE, -40); await wait(3);
+      await p.click(P.softwareInfo); await wait(3);
+      await p.click(P.buildNumber, { times: 8, gap: 450 }); await wait(3);   // no question on One UI 6
+    }],
+    ["usb_debugging", "Developer options: Stay awake on, USB debugging on", async () => {
+      await wakeUp();
+      await p.wheel(LEFT_PANE, -40); await wait(3);
+      await p.click(LAST_LEFT_ROW); await wait(4);       // Developer options
+      await p.click(P.stayAwake); await wait(2);
+      await p.wheel(RIGHT_PANE, -DEV_SCROLL); await wait(4);
+      await p.click(P.usbDebugRow); await wait(3);
+      p.quiet(150000);
+      const t = Date.now();
+      await p.click(P.usbDebugOk);                       // "Allow USB debugging?": OK
+      await wait(5);
+      ui.log("   waiting until the tablet has stayed on USB for 30s");
+      await p.waitForQuietUsb(30000, 120000);
+      if (p.changedSince(t)) await p.reconnect({ onReplug: ui.replug });
+      p.quiet(0);
+      ui.replugDone();
+    }],
+  ];
+}
+
 // Connect adb from this page, answering the tablet's "Allow USB debugging?" prompt with the USB
 // keyboard while it waits. Returns the Tablet.
 // quick: give up after ~15 s when the tablet never even asks (a freshly erased tablet offers adb on
 // USB while its setup screens show, but adb doesn't answer until they're done).
-export async function connectAndAllow(p, serial, ui, { quick = false, redo = null } = {}) {
+export async function connectAndAllow(p, serial, ui, { quick = false, redo = null, variant = "oneui8" } = {}) {
   let tablet = null, err = null;
   // The prompt is answered with keys, not clicks: its position depends on the app in front (it sits
   // lower over a full-screen app like Decaid), its keyboard order doesn't. Tab = "Always allow from
@@ -181,7 +279,10 @@ export async function connectAndAllow(p, serial, ui, { quick = false, redo = nul
     await sleep(2500);
     if (tablet || err || n !== asked) return;
     ui.log("  allowing USB debugging for this browser");
-    await p.keys("tab", "space", "tab", "tab", "enter").catch((e) => ui.log("  keys failed: " + e.message));
+    if (variant === "oneui6") {
+      await p.click(ONEUI6.allowAlways).catch((e) => ui.log("  click failed: " + e.message)); await sleep(600);
+      await p.click(ONEUI6.allow).catch((e) => ui.log("  click failed: " + e.message));
+    } else await p.keys("tab", "space", "tab", "tab", "enter").catch((e) => ui.log("  keys failed: " + e.message));
   };
   const pending = Tablet.connect(serial, ui.log, {
     // quick: with USB debugging off the tablet never answers at all; on, it answers or asks "Allow?"

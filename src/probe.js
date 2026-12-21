@@ -20,8 +20,10 @@ export const PROFILES = [
     name: "Galaxy Tab A9+ for the Bengle",
     models: ["SM-X210", "SM-X216"],
     screen: "1920x1200",
-    wizard: ["E"],             // X210XXSEEZK3 (One UI 8, Android 16), measured 2026-12-17
-    android: ["16"],
+    // X210XXSEEZK3 (One UI 8, Android 16, retail), measured 2026-12-17;
+    // X210XXS6CYB2 (One UI 6, Android 14, the OEM tablets), measured 2026-12-21
+    wizard: ["E", "C"],
+    android: ["16", "14"],
   },
   // DE1 8" tablet: to be measured with John (different wallpaper).
 ];
@@ -77,4 +79,11 @@ export function judgeBeforeWizard(info) {
   if (!fw || !profile.wizard.includes(fw.osLetter))
     return { ok: false, profile, reason: `${info.model} with Samsung software ${info.firmware}: its setup screens haven't been measured yet, so they can't be clicked through safely` };
   return { ok: true, profile };
+}
+
+// Which set of setup-screen steps (and mouse speed) fits this Samsung software: "oneui6" for One UI 6
+// (letter C), "oneui8" otherwise (letter E, and the default when the software can't be read).
+export function variantFor(info) {
+  const fw = firmwareParts(info?.firmware);
+  return fw?.osLetter === "C" ? "oneui6" : "oneui8";
 }

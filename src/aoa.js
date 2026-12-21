@@ -23,7 +23,10 @@ const MOD = { ctrl: 1, shift: 2, alt: 4, meta: 8 };
 const KEYS = { enter: 40, esc: 41, backspace: 42, tab: 43, space: 44, right: 79, left: 80, down: 81, up: 82 };
 
 // Mouse gain: screen pixels per unit at STEP units every PAUSE ms (measured on SM-X210, 1920x1200).
-const GAIN = 2.0414, STEP = 4, PAUSE = 12;
+// One UI 8 (Android 16): 2.0414. One UI 6 (Android 14) moves the pointer half as far: 1.0207
+// (measured 2026-12-21 with the camera; every click landed at half the distance with 2.04).
+export const GAIN = { oneui8: 2.0414, oneui6: 1.0207 };
+const STEP = 4, PAUSE = 12;
 
 // When each tablet last came onto USB: one that has just arrived (after a restart, an erase, the end
 // of the setup wizard) is left alone for a while, because a USB keyboard request in its first seconds
@@ -60,6 +63,7 @@ export class Pad {
     this.quietUntil = 0;
     this.chain = Promise.resolve();   // one USB transfer sequence at a time
     this.timer = null;
+    this.gain = GAIN.oneui8;          // set per Samsung software (see GAIN)
   }
 
   // ---- connection ---------------------------------------------------------------------------
@@ -203,7 +207,7 @@ export class Pad {
       for (let i = 0; i < 40; i++) { await this.rel(0, -127, -127); await sleep(5); }
       await sleep(200);
       for (const [axis, total] of [[0, x], [1, y]]) {
-        let n = Math.round(total / GAIN);
+        let n = Math.round(total / this.gain);
         while (n > 0) {
           const d = Math.min(STEP, n); n -= d;
           await this.rel(0, axis === 0 ? d : 0, axis === 1 ? d : 0); await sleep(PAUSE);

@@ -25,7 +25,7 @@ var CONS_DESC = hex("050c0901a101150026ff0319002aff03751095018100c0");
 var CONSUMER = { back: 548, home: 547, recents: 418 };
 var MOD = { ctrl: 1, shift: 2, alt: 4, meta: 8 };
 var KEYS = { enter: 40, esc: 41, backspace: 42, tab: 43, space: 44, right: 79, left: 80, down: 81, up: 82 };
-var GAIN = 2.0414;
+var GAIN = { oneui8: 2.0414, oneui6: 1.0207 };
 var STEP = 4;
 var PAUSE = 12;
 var arrived = /* @__PURE__ */ new Map();
@@ -55,6 +55,7 @@ var Pad = class {
     this.quietUntil = 0;
     this.chain = Promise.resolve();
     this.timer = null;
+    this.gain = GAIN.oneui8;
   }
   // ---- connection ---------------------------------------------------------------------------
   async attach(dev2) {
@@ -228,7 +229,7 @@ var Pad = class {
       }
       await sleep(200);
       for (const [axis, total] of [[0, x], [1, y]]) {
-        let n = Math.round(total / GAIN);
+        let n = Math.round(total / this.gain);
         while (n > 0) {
           const d = Math.min(STEP, n);
           n -= d;
@@ -5285,7 +5286,7 @@ var BUILD_NUMBER = [989, 675];
 var STAY_AWAKE = [1786, 668];
 var DEV_SCROLL = 14;
 var USB_DEBUG_ROW = [1004, 800];
-function steps(p, ui) {
+function steps(p, ui, variant = "oneui8") {
   const wait = async (s, why) => {
     if (why) ui.log(`  waiting ${s}s ${why}`);
     await sleep(s * 1e3);
@@ -5306,6 +5307,7 @@ function steps(p, ui) {
     if (held > SLOW) ui.log(`   ! a key took ${Math.round(held)} ms to let go: the tablet may have repeated it`);
     return held;
   };
+  if (variant === "oneui6") return oneUi6(p, ui, { wait, wakeUp, k, SLOW });
   return [
     ["welcome", "First page: language English (United States), then Start", async () => {
       ui.log("   waiting until the tablet has taken keys quickly for a minute");
@@ -5425,7 +5427,134 @@ function steps(p, ui) {
     }]
   ];
 }
-async function connectAndAllow(p, serial, ui, { quick = false, redo = null } = {}) {
+var BR = [1720, 1100];
+var ONEUI6 = {
+  finish: [960, 1030],
+  wifiSkipOk: [1141, 1048],
+  protectSkipOk: [1094, 1039],
+  softwareInfo: [1064, 665],
+  buildNumber: [989, 675],
+  stayAwake: [1799, 687],
+  usbDebugRow: [1042, 524],
+  usbDebugOk: [1499, 1046],
+  // "Allow USB debugging?" for this browser: "Always allow" and Allow (keys pressed Cancel here)
+  allowAlways: [742, 973],
+  allow: [1090, 1046]
+};
+function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
+  const P = ONEUI6;
+  return [
+    ["welcome", "First page: language English (United States), then Start", async () => {
+      ui.log("   waiting until the tablet has taken keys quickly for a minute");
+      await p.responsive({ need: 60, gap: 1e3, maxMs: 30 * 6e4 });
+      await p.click([960, 120]);
+      await wait(1);
+      await k("tab enter");
+      await wait(2);
+      for (let i = 0; i < 5; i++) {
+        await k("up*40");
+        if (await k("down*17") <= SLOW) break;
+        ui.log("   walking the language list again");
+      }
+      await k("enter");
+      await wait(1);
+      await k("up*40 shift+tab enter");
+      await wait(4);
+      await p.click([960, 120]);
+      await wait(1);
+      await k("tab tab enter");
+      await wait(12, "for the terms page");
+    }],
+    ["terms", "For your review: Agree (licence and privacy come ticked)", async () => {
+      await p.click(BR);
+      await wait(20, "for Easy setup");
+    }],
+    ["easy_setup", "Easy setup with another device: Set up manually", async () => {
+      await k("tab*3 enter");
+      await wait(20, "for the Wi-Fi list");
+    }],
+    ["wifi", "Wi-Fi: Skip (joined later over adb)", async () => {
+      await p.click(BR);
+      await wait(4);
+      await p.click(P.wifiSkipOk);
+      await wait(20, "for Date & time");
+    }],
+    ["date_time", "Date & time: Next", async () => {
+      await p.click(BR);
+      await wait(20, "for Google services");
+    }],
+    ["google", "Google services: More, Accept", async () => {
+      await p.click(BR);
+      await wait(4);
+      await p.click(BR);
+      await wait(20, "for Protect your tablet");
+    }],
+    ["protect", "Protect your tablet: Skip, Skip anyway", async () => {
+      await p.click(BR);
+      await wait(4);
+      await p.click(P.protectSkipOk);
+      await wait(20, "for Samsung services");
+    }],
+    ["samsung", "Samsung service permissions: Agree (extras left off)", async () => {
+      await p.click(BR);
+      await wait(20, "for Display mode");
+    }],
+    ["display", "Display mode: Light, Next", async () => {
+      await p.click(BR);
+      await wait(22, "for 'You're all set up'");
+    }],
+    ["done", "You're all set up: Finish (the tablet drops off USB and comes back)", async () => {
+      p.quiet(18e4);
+      await p.click(P.finish);
+      await wait(20, "for the tablet to drop off USB and come back");
+      ui.log("   waiting until the tablet has stayed on USB for 30s");
+      if (!await p.waitForQuietUsb()) ui.log("   (the tablet keeps leaving USB: carrying on)");
+      await p.reconnect({ onReplug: ui.replug });
+      p.quiet(0);
+      ui.replugDone();
+    }],
+    ["settings", "Settings: About tablet > Software information > Build number x8", async () => {
+      await wakeUp();
+      await p.keys("meta+i");
+      await wait(5, "for Settings");
+      await p.click(PANE_GAP);
+      await wait(2);
+      await p.wheel(LEFT_PANE, -40);
+      await wait(3);
+      await p.click(LAST_LEFT_ROW);
+      await wait(3);
+      await p.wheel(RIGHT_PANE, -40);
+      await wait(3);
+      await p.click(P.softwareInfo);
+      await wait(3);
+      await p.click(P.buildNumber, { times: 8, gap: 450 });
+      await wait(3);
+    }],
+    ["usb_debugging", "Developer options: Stay awake on, USB debugging on", async () => {
+      await wakeUp();
+      await p.wheel(LEFT_PANE, -40);
+      await wait(3);
+      await p.click(LAST_LEFT_ROW);
+      await wait(4);
+      await p.click(P.stayAwake);
+      await wait(2);
+      await p.wheel(RIGHT_PANE, -DEV_SCROLL);
+      await wait(4);
+      await p.click(P.usbDebugRow);
+      await wait(3);
+      p.quiet(15e4);
+      const t = Date.now();
+      await p.click(P.usbDebugOk);
+      await wait(5);
+      ui.log("   waiting until the tablet has stayed on USB for 30s");
+      await p.waitForQuietUsb(3e4, 12e4);
+      if (p.changedSince(t)) await p.reconnect({ onReplug: ui.replug });
+      p.quiet(0);
+      ui.replugDone();
+    }]
+  ];
+}
+async function connectAndAllow(p, serial, ui, { quick = false, redo = null, variant = "oneui8" } = {}) {
   let tablet = null, err = null;
   await p.do(() => p.wake());
   await sleep(800);
@@ -5459,7 +5588,11 @@ async function connectAndAllow(p, serial, ui, { quick = false, redo = null } = {
     await sleep(2500);
     if (tablet || err || n !== asked) return;
     ui.log("  allowing USB debugging for this browser");
-    await p.keys("tab", "space", "tab", "tab", "enter").catch((e) => ui.log("  keys failed: " + e.message));
+    if (variant === "oneui6") {
+      await p.click(ONEUI6.allowAlways).catch((e) => ui.log("  click failed: " + e.message));
+      await sleep(600);
+      await p.click(ONEUI6.allow).catch((e) => ui.log("  click failed: " + e.message));
+    } else await p.keys("tab", "space", "tab", "tab", "enter").catch((e) => ui.log("  keys failed: " + e.message));
   };
   const pending = Tablet.connect(serial, ui.log, {
     // quick: with USB debugging off the tablet never answers at all; on, it answers or asks "Allow?"
@@ -6504,9 +6637,10 @@ var PROFILES = [
     name: "Galaxy Tab A9+ for the Bengle",
     models: ["SM-X210", "SM-X216"],
     screen: "1920x1200",
-    wizard: ["E"],
-    // X210XXSEEZK3 (One UI 8, Android 16), measured 2026-12-17
-    android: ["16"]
+    // X210XXSEEZK3 (One UI 8, Android 16, retail), measured 2026-12-17;
+    // X210XXS6CYB2 (One UI 6, Android 14, the OEM tablets), measured 2026-12-21
+    wizard: ["E", "C"],
+    android: ["16", "14"]
   }
   // DE1 8" tablet: to be measured with John (different wallpaper).
 ];
@@ -6598,6 +6732,10 @@ function judgeBeforeWizard(info) {
   if (!fw || !profile.wizard.includes(fw.osLetter))
     return { ok: false, profile, reason: `${info.model} with Samsung software ${info.firmware}: its setup screens haven't been measured yet, so they can't be clicked through safely` };
   return { ok: true, profile };
+}
+function variantFor(info) {
+  const fw = firmwareParts(info?.firmware);
+  return fw?.osLetter === "C" ? "oneui6" : "oneui8";
 }
 
 // src/main.js
@@ -6919,6 +7057,7 @@ async function setUp(d, card, from) {
       await pad.do(() => pad.wake());
       await sleep(2e3);
     };
+    let variant = "oneui8";
     let tablet = null, known2 = null, info = null, setupFrom = from?.startsWith("s:") ? from.slice(2) : "prepare";
     if (await findAdbDevice(d.serialNumber)) {
       ui.say("USB debugging is on: checking the tablet");
@@ -6928,8 +7067,10 @@ async function setUp(d, card, from) {
     if (!tablet) {
       await startPad();
       info = await mtpInfo(pad.dev).catch(() => null);
+      variant = variantFor(info);
+      pad.gain = GAIN[variant];
       if (await findAdbDevice(d.serialNumber)) {
-        tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true }).catch((e) => {
+        tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true, variant }).catch((e) => {
           ui.log(`   adb doesn't answer (${e.message}): going through the setup screens`);
           return null;
         });
@@ -6944,6 +7085,10 @@ async function setUp(d, card, from) {
         await tryAnyway(ui, `${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
       ui.ok(`known tablet: ${profile.name}`);
       known2 = profile;
+      if (s.android === "14") {
+        variant = "oneui6";
+        pad.gain = GAIN.oneui6;
+      }
       if (s.setUp && from === "welcome") {
         const c = await choose2("This tablet has already been set up.", [["erase", "Erase it and set it up again"], ["reapply", "Set it up again without erasing"], ["cancel", "Cancel"]]);
         if (c === "cancel") throw new Error("cancelled");
@@ -6972,7 +7117,8 @@ async function setUp(d, card, from) {
           ui.log(`   couldn't read the model over USB (${mtpInfo.lastError || "no answer"}): carrying on, it's checked over adb after the setup screens`);
         }
       }
-      const clicks = steps(pad, ui);
+      if (variant !== "oneui8") ui.log(`   setup screens: ${variant === "oneui6" ? "One UI 6 (Android 14)" : variant}`);
+      const clicks = steps(pad, ui, variant);
       let ci = clicks.findIndex(([k]) => k === from);
       if (ci < 0) ci = 0;
       for (const [, title, fn] of clicks.slice(ci)) {
@@ -6992,7 +7138,7 @@ async function setUp(d, card, from) {
           await step("usb_debugging")();
         }]
       ];
-      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { redo });
+      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { redo, variant });
       if (!known2 && !info) {
         const s = await new Setup(tablet, ui, {}).state(), profile = profileFor(s.model);
         ui.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);

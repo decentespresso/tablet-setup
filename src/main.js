@@ -2,7 +2,8 @@ import { Pad, SAMSUNG, sleep } from "./aoa.js";
 import { Tablet, findAdbDevice } from "./adb.js";
 import { steps as clickSteps, connectAndAllow } from "./clickthrough.js";
 import { Setup, fetchDecaid } from "./setup.js";
-import { mtpInfo, judgeBeforeWizard, profileFor, PROFILES } from "./probe.js";
+import { mtpInfo, judgeBeforeWizard, profileFor, PROFILES, variantFor } from "./probe.js";
+import { GAIN } from "./aoa.js";
 
 // Where this page reads Decaid's latest release files. GitHub's download server doesn't let web
 // pages read them, so they come through Decent's mirror (or the local test server).
@@ -251,6 +252,7 @@ async function setUp(d, card, from) {
       pad.startKeepAwake();
       await pad.do(() => pad.wake()); await sleep(1000); await pad.do(() => pad.wake()); await sleep(2000);   // screen on
     };
+    let variant = "oneui8";
     let tablet = null, known = null, info = null, setupFrom = from?.startsWith("s:") ? from.slice(2) : "prepare";
     // A tablet with USB debugging on that already allows this browser: adb alone, no USB keyboard.
     // Every USB keyboard jam on a set-up tablet came on its first keyboard contact (minutes after a
@@ -266,8 +268,9 @@ async function setUp(d, card, from) {
       // Read the model over USB first, before adb touches the USB device (after a failed adb try the
       // read failed).
       info = await mtpInfo(pad.dev).catch(() => null);
+      variant = variantFor(info); pad.gain = GAIN[variant];
       if (await findAdbDevice(d.serialNumber)) {
-        tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true }).catch((e) => {
+        tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true, variant }).catch((e) => {
           ui.log(`   adb doesn't answer (${e.message}): going through the setup screens`); return null;
         });
       }
@@ -280,6 +283,8 @@ async function setUp(d, card, from) {
       if (!profile.android.includes(s.android))
         await tryAnyway(ui, `${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
       ui.ok(`known tablet: ${profile.name}`); known = profile;
+      // An erase keeps the Android version: its setup screens after the erase are this version's.
+      if (s.android === "14") { variant = "oneui6"; pad.gain = GAIN.oneui6; }
       if (s.setUp && from === "welcome") {
         const c = await choose("This tablet has already been set up.", [["erase", "Erase it and set it up again"], ["reapply", "Set it up again without erasing"], ["cancel", "Cancel"]]);
         if (c === "cancel") throw new Error("cancelled");
@@ -309,7 +314,8 @@ async function setUp(d, card, from) {
           ui.log(`   couldn't read the model over USB (${mtpInfo.lastError || "no answer"}): carrying on, it's checked over adb after the setup screens`);
         }
       }
-      const clicks = clickSteps(pad, ui);
+      if (variant !== "oneui8") ui.log(`   setup screens: ${variant === "oneui6" ? "One UI 6 (Android 14)" : variant}`);
+      const clicks = clickSteps(pad, ui, variant);
       let ci = clicks.findIndex(([k]) => k === from); if (ci < 0) ci = 0;
       for (const [, title, fn] of clicks.slice(ci)) { ui.say(title); await fn(); }
       ui.say("Connecting adb");
@@ -318,7 +324,7 @@ async function setUp(d, card, from) {
         ["turning it on again in Developer options", async () => { await pad.keys("meta+i"); await sleep(5000); await step("usb_debugging")(); }],
         ["Developer options isn't there yet: Build number first", async () => { await step("settings")(); await step("usb_debugging")(); }],
       ];
-      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { redo });
+      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { redo, variant });
       if (!known && !info) {
         const s = await new Setup(tablet, ui, {}).state(), profile = profileFor(s.model);
         ui.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
