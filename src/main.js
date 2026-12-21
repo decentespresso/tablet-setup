@@ -54,6 +54,7 @@ function makeCard(serial, name) {
       log.textContent += `${t} ${msg}\n`; log.scrollTop = log.scrollHeight; console.log(`[${serial}] ${msg}`);
     },
     say(title) { ui.log(`== ${title}`); card.status(title); },
+    status(text) { card.status(text); },
     ok(msg) { ui.log(`   ✓ ${msg}`); },
     warn(msg) { ui.log(`   ! ${msg}`); card.warnings.push(msg); },
     replug() {

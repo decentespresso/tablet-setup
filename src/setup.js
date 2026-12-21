@@ -160,8 +160,7 @@ export class Setup {
   async prepare() {
     const model = await this.sh("getprop ro.product.model");
     this.ui.log(`Tablet ${this.t.serial}: ${model}, Android ${await this.sh("getprop ro.build.version.release")}, build ${await this.sh("getprop ro.build.display.id")}`);
-    const bat = +(((await this.sh("dumpsys battery").catch(() => "")).match(/ level: (\d+)/) || [])[1] || -1);
-    if (bat >= 0) bat < 30 ? this.ui.warn(`battery ${bat}%: a computer's USB port barely charges it, and Samsung won't install an update below 20%. Charge it on a wall charger first`) : this.ui.log(`   battery ${bat}%`);
+    await this.waitForCharge();
     if (!model.startsWith("SM-X21")) this.ui.warn(`written for the Galaxy Tab A9+ (SM-X210/X216); this is a ${model}`);
     await this.run_("svc power stayon usb");
     // A tablet set up offline has a stale clock; joining Wi-Fi corrects it, which would make this
@@ -639,6 +638,33 @@ export class Setup {
 
   // Something later in the run turned auto-rotate back on (all three laptop tablets, 2026-12-21),
   // so this runs again before the home screen and after the last reboot.
+  // Samsung won't install an OS update below 20%, and the setup runs the screen at full brightness.
+  // The earliest the battery can be read is now (adb): below MIN, wait here with the screen off, which
+  // is what lets a computer's ~0.5 A USB port charge it (at full brightness one stayed at 18% for an
+  // hour, 2026-12-21). John: wait and say so, rather than go on and fail later.
+  async waitForCharge(MIN = 30) {
+    const level = async () => +(((await this.sh("dumpsys battery").catch(() => "")).match(/ level: (\d+)/) || [])[1] || -1);
+    let bat = await level();
+    if (bat < 0) return;
+    if (bat >= MIN) { this.ui.log(`   battery ${bat}%`); return; }
+    this.ui.say(`Charging: battery ${bat}%, waiting for ${MIN}%`);
+    this.ui.log(`   the screen goes off while it charges here; the setup carries on by itself at ${MIN}%`);
+    await this.run_("svc power stayon false"); await this.run_("input keyevent SLEEP");
+    const t0 = Date.now(); let last = bat;
+    while (bat < MIN) {
+      this.ui.allowQuiet?.(10 * 60000);
+      await sleep(60000);
+      bat = await level();
+      const mins = Math.round((Date.now() - t0) / 60000);
+      this.ui.status?.(`Charging: battery ${bat}%, waiting for ${MIN}% (${mins} min so far)`);
+      if (bat !== last) { this.ui.log(`   battery ${bat}%`); last = bat; }
+      // not charging at all: say so once an hour
+      if (mins > 0 && mins % 60 === 0) this.ui.log(`   still under ${MIN}% after ${mins} min: this USB port may be too weak. Stop, charge the tablet on a wall charger, then start again`);
+    }
+    await this.run_("svc power stayon usb"); await this.run_("input keyevent WAKEUP"); await this.run_("wm dismiss-keyguard");
+    this.ui.ok(`battery ${bat}%: going on`);
+  }
+
   // Frozen on the firmware the OS update step just installed: Samsung's update apps off, so the
   // tablet never offers, downloads or installs a new One UI (John, 2026-12-21: new versions break
   // the setup). Reversible: pm enable, or a factory reset.
