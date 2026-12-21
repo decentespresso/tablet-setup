@@ -318,7 +318,7 @@ var Pad = class {
   }
 };
 
-// node_modules/@yume-chan/async/esm/promise-resolver.js
+// ../ts/node_modules/@yume-chan/async/esm/promise-resolver.js
 var PromiseResolver = class {
   #promise;
   get promise() {
@@ -346,7 +346,7 @@ var PromiseResolver = class {
   };
 };
 
-// node_modules/@yume-chan/async/esm/async-operation-manager.js
+// ../ts/node_modules/@yume-chan/async/esm/async-operation-manager.js
 var AsyncOperationManager = class {
   nextId;
   pendingResolvers = /* @__PURE__ */ new Map();
@@ -385,19 +385,19 @@ var AsyncOperationManager = class {
   }
 };
 
-// node_modules/@yume-chan/async/esm/delay.js
+// ../ts/node_modules/@yume-chan/async/esm/delay.js
 function delay(time) {
   return new Promise((resolve) => {
     globalThis.setTimeout(() => resolve(), time);
   });
 }
 
-// node_modules/@yume-chan/async/esm/maybe-promise.js
+// ../ts/node_modules/@yume-chan/async/esm/maybe-promise.js
 function isPromiseLike(value) {
   return typeof value === "object" && value !== null && "then" in value;
 }
 
-// node_modules/@yume-chan/struct/esm/bipedal.js
+// ../ts/node_modules/@yume-chan/struct/esm/bipedal.js
 function advance(iterator, next) {
   while (true) {
     const { done, value } = iterator.next(next);
@@ -433,7 +433,7 @@ function bipedal(fn, bindThis) {
   }
 }
 
-// node_modules/@yume-chan/struct/esm/field/serialize.js
+// ../ts/node_modules/@yume-chan/struct/esm/field/serialize.js
 function defaultFieldSerializer(serializer) {
   return (source, context) => {
     if ("buffer" in context) {
@@ -463,7 +463,7 @@ function byobFieldSerializer(size, serializer) {
   };
 }
 
-// node_modules/@yume-chan/struct/esm/field/factory.js
+// ../ts/node_modules/@yume-chan/struct/esm/field/factory.js
 // @__NO_SIDE_EFFECTS__
 function _field(size, type, serialize, deserialize, options) {
   const field2 = {
@@ -480,7 +480,7 @@ function _field(size, type, serialize, deserialize, options) {
 }
 var field = _field;
 
-// node_modules/@yume-chan/struct/esm/buffer.js
+// ../ts/node_modules/@yume-chan/struct/esm/buffer.js
 var EmptyUint8Array = new Uint8Array(0);
 function copyMaybeDifferentLength(dest, source, index, length) {
   if (source.length < length) {
@@ -626,7 +626,7 @@ function buffer(lengthOrField, converter) {
   return field(0, "default", (source) => source, deserialize, { init });
 }
 
-// node_modules/@yume-chan/struct/esm/readable.js
+// ../ts/node_modules/@yume-chan/struct/esm/readable.js
 var ExactReadableEndedError = class extends Error {
   constructor() {
     super("ExactReadable ended");
@@ -652,7 +652,7 @@ var Uint8ArrayExactReadable = class {
   }
 };
 
-// node_modules/@yume-chan/struct/esm/struct.js
+// ../ts/node_modules/@yume-chan/struct/esm/struct.js
 var StructDeserializeError = class extends Error {
   constructor(message) {
     super(message);
@@ -783,7 +783,7 @@ function struct(fields, options) {
   };
 }
 
-// node_modules/@yume-chan/struct/esm/extend.js
+// ../ts/node_modules/@yume-chan/struct/esm/extend.js
 // @__NO_SIDE_EFFECTS__
 function extend(base, fields, options) {
   return struct(Object.assign({}, base.fields, fields), {
@@ -793,7 +793,7 @@ function extend(base, fields, options) {
   });
 }
 
-// node_modules/@yume-chan/no-data-view/esm/int32.js
+// ../ts/node_modules/@yume-chan/no-data-view/esm/int32.js
 // @__NO_SIDE_EFFECTS__
 function getInt32(buffer2, offset, littleEndian) {
   return littleEndian ? buffer2[offset] | buffer2[offset + 1] << 8 | buffer2[offset + 2] << 16 | buffer2[offset + 3] << 24 : buffer2[offset] << 24 | buffer2[offset + 1] << 16 | buffer2[offset + 2] << 8 | buffer2[offset + 3];
@@ -812,7 +812,7 @@ function setInt32(buffer2, offset, value, littleEndian) {
   }
 }
 
-// node_modules/@yume-chan/no-data-view/esm/int64.js
+// ../ts/node_modules/@yume-chan/no-data-view/esm/int64.js
 function setInt64LittleEndian(buffer2, offset, value) {
   buffer2[offset] = Number(value & 0xffn);
   buffer2[offset + 1] = Number(value >> 8n & 0xffn);
@@ -834,7 +834,7 @@ function setInt64BigEndian(buffer2, offset, value) {
   buffer2[offset + 7] = Number(value & 0xffn);
 }
 
-// node_modules/@yume-chan/no-data-view/esm/uint32.js
+// ../ts/node_modules/@yume-chan/no-data-view/esm/uint32.js
 // @__NO_SIDE_EFFECTS__
 function getUint32LittleEndian(buffer2, offset) {
   return (buffer2[offset] | buffer2[offset + 1] << 8 | buffer2[offset + 2] << 16 | buffer2[offset + 3] << 24) >>> 0;
@@ -863,7 +863,7 @@ function setUint32(buffer2, offset, value, littleEndian) {
   }
 }
 
-// node_modules/@yume-chan/no-data-view/esm/uint64.js
+// ../ts/node_modules/@yume-chan/no-data-view/esm/uint64.js
 function getUint64BigEndian(buffer2, offset) {
   return BigInt(buffer2[offset]) << 56n | BigInt(buffer2[offset + 1]) << 48n | BigInt(buffer2[offset + 2]) << 40n | BigInt(buffer2[offset + 3]) << 32n | BigInt(buffer2[offset + 4]) << 24n | BigInt(buffer2[offset + 5]) << 16n | BigInt(buffer2[offset + 6]) << 8n | BigInt(buffer2[offset + 7]);
 }
@@ -892,7 +892,7 @@ function setUint64(buffer2, offset, value, littleEndian) {
   }
 }
 
-// node_modules/@yume-chan/struct/esm/number.js
+// ../ts/node_modules/@yume-chan/struct/esm/number.js
 // @__NO_SIDE_EFFECTS__
 function number(size, serialize, deserialize) {
   const fn = (() => fn);
@@ -924,7 +924,7 @@ var u64 = /* @__PURE__ */ number(8, (value, { buffer: buffer2, index, littleEndi
   return getUint64(data, 0, littleEndian);
 });
 
-// node_modules/@yume-chan/struct/esm/utils.js
+// ../ts/node_modules/@yume-chan/struct/esm/utils.js
 var { TextEncoder, TextDecoder } = globalThis;
 var SharedEncoder = /* @__PURE__ */ new TextEncoder();
 var SharedDecoder = /* @__PURE__ */ new TextDecoder();
@@ -937,7 +937,7 @@ function decodeUtf8(buffer2) {
   return SharedDecoder.decode(buffer2);
 }
 
-// node_modules/@yume-chan/struct/esm/string.js
+// ../ts/node_modules/@yume-chan/struct/esm/string.js
 var string = (/* @__NO_SIDE_EFFECTS__ */ (lengthOrField) => {
   const field2 = buffer(lengthOrField, {
     convert: decodeUtf8,
@@ -947,7 +947,7 @@ var string = (/* @__NO_SIDE_EFFECTS__ */ (lengthOrField) => {
   return field2;
 });
 
-// node_modules/@yume-chan/stream-extra/esm/stream.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/stream.js
 var { AbortController } = globalThis;
 var ReadableStream = /* @__PURE__ */ (() => {
   const { ReadableStream: ReadableStream2 } = globalThis;
@@ -994,7 +994,7 @@ var ReadableStream = /* @__PURE__ */ (() => {
 })();
 var { WritableStream, TransformStream } = globalThis;
 
-// node_modules/@yume-chan/stream-extra/esm/task-queue.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/task-queue.js
 var TaskQueue = class {
   #ready;
   #disposed = false;
@@ -1043,7 +1043,7 @@ var TaskQueue = class {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/push-readable.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/push-readable.js
 var PushReadableStream = class extends ReadableStream {
   /**
    * Create a new `PushReadableStream` from a source.
@@ -1227,7 +1227,7 @@ var PushReadableStream = class extends ReadableStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/try-close.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/try-close.js
 function tryClose(value) {
   try {
     const result = value.close();
@@ -1248,7 +1248,7 @@ async function tryCancel(stream) {
   }
 }
 
-// node_modules/@yume-chan/stream-extra/esm/buffered.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/buffered.js
 var BufferedReadableStream = class {
   #buffered;
   // PERF: `subarray` is slow
@@ -1390,7 +1390,7 @@ var BufferedReadableStream = class {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/buffered-transform.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/buffered-transform.js
 var BufferedTransformStream = class {
   #readable;
   get readable() {
@@ -1440,7 +1440,7 @@ var BufferedTransformStream = class {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/concat.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/concat.js
 var ConcatStringStream = class {
   // PERF: rope (concat strings) is faster than `[].join('')`
   #result = "";
@@ -1546,7 +1546,7 @@ var ConcatBufferStream = class {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/consumable/readable.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/consumable/readable.js
 var ConsumableReadableStream = class _ConsumableReadableStream extends ReadableStream {
   static async enqueue(controller, chunk) {
     const output = new Consumable(chunk);
@@ -1592,7 +1592,7 @@ var ConsumableReadableStream = class _ConsumableReadableStream extends ReadableS
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/consumable/wrap-byte-readable.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/consumable/wrap-byte-readable.js
 var ConsumableWrapByteReadableStream = class extends ReadableStream {
   constructor(stream, chunkSize, min) {
     const reader = stream.getReader({ mode: "byob" });
@@ -1614,7 +1614,7 @@ var ConsumableWrapByteReadableStream = class extends ReadableStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/consumable/wrap-writable.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/consumable/wrap-writable.js
 var ConsumableWrapWritableStream = class extends WritableStream {
   constructor(stream) {
     const writer = stream.getWriter();
@@ -1632,7 +1632,7 @@ var ConsumableWrapWritableStream = class extends WritableStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/consumable/writable.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/consumable/writable.js
 var ConsumableWritableStream = class extends WritableStream {
   static async write(writer, value) {
     const consumable = new Consumable(value);
@@ -1669,7 +1669,7 @@ var ConsumableWritableStream = class extends WritableStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/task.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/task.js
 var { console: console2 } = globalThis;
 var createTask = /* @__PURE__ */ (() => console2?.createTask?.bind(console2) ?? (() => ({
   run(callback) {
@@ -1677,7 +1677,7 @@ var createTask = /* @__PURE__ */ (() => console2?.createTask?.bind(console2) ?? 
   }
 })))();
 
-// node_modules/@yume-chan/stream-extra/esm/consumable.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/consumable.js
 var Consumable = class {
   static WritableStream = ConsumableWritableStream;
   static WrapWritableStream = ConsumableWrapWritableStream;
@@ -1721,7 +1721,7 @@ var Consumable = class {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/maybe-consumable/index.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/maybe-consumable/index.js
 var maybe_consumable_exports = {};
 __export(maybe_consumable_exports, {
   WrapWritableStream: () => MaybeConsumableWrapWritableStream,
@@ -1730,7 +1730,7 @@ __export(maybe_consumable_exports, {
   tryConsume: () => tryConsume
 });
 
-// node_modules/@yume-chan/stream-extra/esm/maybe-consumable/utils.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/maybe-consumable/utils.js
 function getValue(value) {
   return value instanceof Consumable ? value.value : value;
 }
@@ -1742,7 +1742,7 @@ function tryConsume(value, callback) {
   }
 }
 
-// node_modules/@yume-chan/stream-extra/esm/maybe-consumable/wrap-writable.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/maybe-consumable/wrap-writable.js
 var MaybeConsumableWrapWritableStream = class extends WritableStream {
   constructor(stream) {
     const writer = stream.getWriter();
@@ -1760,7 +1760,7 @@ var MaybeConsumableWrapWritableStream = class extends WritableStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/maybe-consumable/writable.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/maybe-consumable/writable.js
 var MaybeConsumableWritableStream = class extends WritableStream {
   constructor(sink, strategy) {
     let wrappedStrategy;
@@ -1792,7 +1792,7 @@ var MaybeConsumableWritableStream = class extends WritableStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/distribution.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/distribution.js
 var BufferCombiner = class {
   #capacity;
   #buffer;
@@ -1888,7 +1888,7 @@ var DistributionStream = class extends TransformStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/wrap-readable.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/wrap-readable.js
 function getWrappedReadableStream(wrapper, controller) {
   if ("start" in wrapper) {
     return wrapper.start(controller);
@@ -1934,7 +1934,7 @@ var WrapReadableStream = class extends ReadableStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/duplex.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/duplex.js
 var NOOP = () => {
 };
 var DuplexStreamFactory = class {
@@ -2005,12 +2005,12 @@ var DuplexStreamFactory = class {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/encoding.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/encoding.js
 var Global = globalThis;
 var TextDecoderStream = Global.TextDecoderStream;
 var TextEncoderStream = Global.TextEncoderStream;
 
-// node_modules/@yume-chan/stream-extra/esm/pipe-from.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/pipe-from.js
 function pipeFrom(writable, pair) {
   const writer = pair.writable.getWriter();
   const pipe = pair.readable.pipeTo(writable);
@@ -2025,7 +2025,7 @@ function pipeFrom(writable, pair) {
   });
 }
 
-// node_modules/@yume-chan/stream-extra/esm/struct-deserialize.js
+// ../ts/node_modules/@yume-chan/stream-extra/esm/struct-deserialize.js
 var StructDeserializeStream = class extends BufferedTransformStream {
   constructor(struct2) {
     super((stream) => {
@@ -2034,7 +2034,7 @@ var StructDeserializeStream = class extends BufferedTransformStream {
   }
 };
 
-// node_modules/@yume-chan/event/esm/disposable.js
+// ../ts/node_modules/@yume-chan/event/esm/disposable.js
 var AutoDisposable = class {
   #disposables = [];
   constructor() {
@@ -2052,7 +2052,7 @@ var AutoDisposable = class {
   }
 };
 
-// node_modules/@yume-chan/event/esm/event-emitter.js
+// ../ts/node_modules/@yume-chan/event/esm/event-emitter.js
 var EventEmitter = class {
   listeners = [];
   constructor() {
@@ -2087,7 +2087,7 @@ var EventEmitter = class {
   }
 };
 
-// node_modules/@yume-chan/event/esm/sticky-event-emitter.js
+// ../ts/node_modules/@yume-chan/event/esm/sticky-event-emitter.js
 var Undefined = /* @__PURE__ */ Symbol("undefined");
 var StickyEventEmitter = class extends EventEmitter {
   #value = Undefined;
@@ -2103,7 +2103,7 @@ var StickyEventEmitter = class extends EventEmitter {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/base.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/base.js
 var AdbServiceBase = class extends AutoDisposable {
   #adb;
   get adb() {
@@ -2115,7 +2115,7 @@ var AdbServiceBase = class extends AutoDisposable {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/framebuffer.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/framebuffer.js
 var Version = struct({ version: u32 }, { littleEndian: true });
 var AdbFrameBufferV1 = struct({
   bpp: u32,
@@ -2185,7 +2185,7 @@ async function framebuffer(adb) {
   }
 }
 
-// node_modules/@yume-chan/adb/esm/commands/power.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/power.js
 var AdbPower = class extends AdbServiceBase {
   reboot(mode = "") {
     return this.adb.createSocketAndWait(`reboot:${mode}`);
@@ -2231,7 +2231,7 @@ var AdbPower = class extends AdbServiceBase {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/utils/array-buffer.js
+// ../ts/node_modules/@yume-chan/adb/esm/utils/array-buffer.js
 function toLocalUint8Array(value) {
   if (value.buffer instanceof ArrayBuffer) {
     return value;
@@ -2241,7 +2241,7 @@ function toLocalUint8Array(value) {
   return copy;
 }
 
-// node_modules/@yume-chan/adb/esm/utils/auto-reset-event.js
+// ../ts/node_modules/@yume-chan/adb/esm/utils/auto-reset-event.js
 var AutoResetEvent = class {
   #set;
   #queue = [];
@@ -2274,7 +2274,7 @@ var AutoResetEvent = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/utils/base64.js
+// ../ts/node_modules/@yume-chan/adb/esm/utils/base64.js
 var [charToIndex, indexToChar, paddingChar] = /* @__PURE__ */ (() => {
   const charToIndex2 = [];
   const indexToChar2 = [];
@@ -2409,7 +2409,7 @@ function encodeBackward(input, output, paddingLength) {
   }
 }
 
-// node_modules/@yume-chan/adb/esm/utils/hex.js
+// ../ts/node_modules/@yume-chan/adb/esm/utils/hex.js
 function hexCharToNumber(char) {
   if (char < 48) {
     throw new TypeError(`Invalid hex char ${char}`);
@@ -2439,14 +2439,14 @@ function hexToNumber(data) {
   return result;
 }
 
-// node_modules/@yume-chan/adb/esm/utils/no-op.js
+// ../ts/node_modules/@yume-chan/adb/esm/utils/no-op.js
 var NOOP2 = /* @__NO_SIDE_EFFECTS__ */ () => {
 };
 function unreachable(...args) {
   throw new Error("Unreachable. Arguments:\n" + args.join("\n"));
 }
 
-// node_modules/@yume-chan/adb/esm/utils/sequence-equal.js
+// ../ts/node_modules/@yume-chan/adb/esm/utils/sequence-equal.js
 function sequenceEqual(a, b) {
   if (a.length !== b.length) {
     return false;
@@ -2459,7 +2459,7 @@ function sequenceEqual(a, b) {
   return true;
 }
 
-// node_modules/@yume-chan/adb/esm/commands/reverse.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/reverse.js
 var AdbReverseStringResponse = struct({
   length: string(4),
   content: string({
@@ -2581,7 +2581,7 @@ var AdbReverseService = class extends AdbServiceBase {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/none/process.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/subprocess/none/process.js
 var AdbNoneProtocolProcessImpl = class {
   #socket;
   get stdin() {
@@ -2613,7 +2613,7 @@ var AdbNoneProtocolProcessImpl = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/none/pty.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/subprocess/none/pty.js
 var AdbNoneProtocolPtyProcess = class {
   #socket;
   #writer;
@@ -2642,7 +2642,7 @@ var AdbNoneProtocolPtyProcess = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/utils.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/subprocess/utils.js
 function escapeArg(s) {
   let result = "";
   result += `'`;
@@ -2697,7 +2697,7 @@ function splitCommand(command) {
   return result;
 }
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/none/spawner.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/subprocess/none/spawner.js
 var AdbNoneProtocolSpawner = class {
   #spawn;
   constructor(spawn) {
@@ -2720,7 +2720,7 @@ var AdbNoneProtocolSpawner = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/none/service.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/subprocess/none/service.js
 var AdbNoneProtocolSubprocessService = class extends AdbNoneProtocolSpawner {
   #adb;
   get adb() {
@@ -2750,7 +2750,7 @@ var AdbNoneProtocolSubprocessService = class extends AdbNoneProtocolSpawner {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/features.js
+// ../ts/node_modules/@yume-chan/adb/esm/features.js
 var AdbFeature = {
   ShellV2: "shell_v2",
   Cmd: "cmd",
@@ -2763,7 +2763,7 @@ var AdbFeature = {
   DelayedAck: "delayed_ack"
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/shell/shared.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/subprocess/shell/shared.js
 var AdbShellProtocolId = {
   Stdin: 0,
   Stdout: 1,
@@ -2777,7 +2777,7 @@ var AdbShellProtocolPacket = struct({
   data: buffer(u32)
 }, { littleEndian: true });
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/shell/process.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/subprocess/shell/process.js
 var AdbShellProtocolProcessImpl = class {
   #socket;
   #writer;
@@ -2862,7 +2862,7 @@ var AdbShellProtocolProcessImpl = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/shell/pty.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/subprocess/shell/pty.js
 var AdbShellProtocolPtyProcess = class {
   #socket;
   #writer;
@@ -2930,7 +2930,7 @@ var AdbShellProtocolPtyProcess = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/shell/spawner.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/subprocess/shell/spawner.js
 var AdbShellProtocolSpawner = class {
   #spawn;
   constructor(spawn) {
@@ -2963,7 +2963,7 @@ var AdbShellProtocolSpawner = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/shell/service.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/subprocess/shell/service.js
 var AdbShellProtocolSubprocessService = class extends AdbShellProtocolSpawner {
   #adb;
   get adb() {
@@ -3000,7 +3000,7 @@ var AdbShellProtocolSubprocessService = class extends AdbShellProtocolSpawner {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/service.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/subprocess/service.js
 var AdbSubprocessService = class {
   #adb;
   get adb() {
@@ -3023,7 +3023,7 @@ var AdbSubprocessService = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/sync/response.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/sync/response.js
 function encodeAsciiUnchecked(value) {
   const result = new Uint8Array(value.length);
   for (let i = 0; i < value.length; i += 1) {
@@ -3092,7 +3092,7 @@ async function* adbSyncReadResponses(stream, id, type) {
   }
 }
 
-// node_modules/@yume-chan/adb/esm/commands/sync/request.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/sync/request.js
 var AdbSyncRequestId = {
   List: adbSyncEncodeId("LIST"),
   ListV2: adbSyncEncodeId("LIS2"),
@@ -3121,7 +3121,7 @@ async function adbSyncWriteRequest(writable, id, value) {
   await writable.write(value);
 }
 
-// node_modules/@yume-chan/adb/esm/commands/sync/stat.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/sync/stat.js
 var LinuxFileType = {
   Directory: 4,
   File: 8,
@@ -3236,7 +3236,7 @@ async function adbSyncStat(socket, path) {
   }
 }
 
-// node_modules/@yume-chan/adb/esm/commands/sync/list.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/sync/list.js
 var AdbSyncEntryResponse = extend(AdbSyncLstatResponse, {
   name: string(u32)
 });
@@ -3289,7 +3289,7 @@ async function* adbSyncOpenDir(socket, path, v2) {
   }
 }
 
-// node_modules/@yume-chan/adb/esm/commands/sync/pull.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/sync/pull.js
 var AdbSyncDataResponse = struct({ data: buffer(u32) }, { littleEndian: true });
 async function* adbSyncPullGenerator(socket, path) {
   const locked = await socket.lock();
@@ -3316,7 +3316,7 @@ function adbSyncPull(socket, path) {
   return ReadableStream.from(adbSyncPullGenerator(socket, path));
 }
 
-// node_modules/@yume-chan/adb/esm/commands/sync/push.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/sync/push.js
 var ADB_SYNC_MAX_PACKET_SIZE = 64 * 1024;
 var AdbSyncOkResponse = struct({ unused: u32 }, { littleEndian: true });
 async function pipeFileData(locked, file, packetSize, mtime) {
@@ -3388,7 +3388,7 @@ function adbSyncPush(options) {
   return adbSyncPushV1(options);
 }
 
-// node_modules/@yume-chan/adb/esm/commands/sync/socket.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/sync/socket.js
 var AdbSyncSocketLocked = class {
   #writer;
   #readable;
@@ -3458,7 +3458,7 @@ var AdbSyncSocket = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/sync/sync.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/sync/sync.js
 function dirname(path) {
   const end = path.lastIndexOf("/");
   if (end === -1) {
@@ -3579,7 +3579,7 @@ var AdbSync = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/tcpip.js
+// ../ts/node_modules/@yume-chan/adb/esm/commands/tcpip.js
 function parsePort(value) {
   if (!value || value === "0") {
     return void 0;
@@ -3617,7 +3617,7 @@ var AdbTcpIpService = class extends AdbServiceBase {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/adb.js
+// ../ts/node_modules/@yume-chan/adb/esm/adb.js
 var Adb = class {
   #transport;
   get transport() {
@@ -3698,7 +3698,7 @@ var Adb = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/banner.js
+// ../ts/node_modules/@yume-chan/adb/esm/banner.js
 var AdbBannerKey = {
   Product: "ro.product.name",
   Model: "ro.product.model",
@@ -3773,7 +3773,7 @@ var AdbBanner = class _AdbBanner {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/daemon/crypto.js
+// ../ts/node_modules/@yume-chan/adb/esm/daemon/crypto.js
 function getBigUint(array, byteOffset, length) {
   let result = 0n;
   for (let j = 0; j < length % 8; j += 1) {
@@ -3961,7 +3961,7 @@ function rsaSign(privateKey, data) {
   return padded;
 }
 
-// node_modules/@yume-chan/adb/esm/daemon/packet.js
+// ../ts/node_modules/@yume-chan/adb/esm/daemon/packet.js
 var AdbCommand = {
   Auth: 1213486401,
   // 'AUTH'
@@ -4009,7 +4009,7 @@ var AdbPacketSerializeStream = class extends TransformStream {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/daemon/auth.js
+// ../ts/node_modules/@yume-chan/adb/esm/daemon/auth.js
 var AdbAuthType = {
   Token: 1,
   Signature: 2,
@@ -4101,7 +4101,7 @@ var AdbAuthenticationProcessor = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/daemon/socket.js
+// ../ts/node_modules/@yume-chan/adb/esm/daemon/socket.js
 var AdbDaemonSocketController = class {
   #dispatcher;
   localId;
@@ -4231,7 +4231,7 @@ var AdbDaemonSocket = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/daemon/dispatcher.js
+// ../ts/node_modules/@yume-chan/adb/esm/daemon/dispatcher.js
 var AdbPacketDispatcher = class {
   // ADB socket id starts from 1
   // (0 means open failed)
@@ -4460,7 +4460,7 @@ var AdbPacketDispatcher = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/daemon/transport.js
+// ../ts/node_modules/@yume-chan/adb/esm/daemon/transport.js
 var ADB_DAEMON_VERSION_OMIT_CHECKSUM = 16777217;
 var ADB_DAEMON_DEFAULT_FEATURES = /* @__PURE__ */ (() => [
   AdbFeature.ShellV2,
@@ -4641,7 +4641,7 @@ var AdbDaemonTransport = class _AdbDaemonTransport {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/server/observer.js
+// ../ts/node_modules/@yume-chan/adb/esm/server/observer.js
 function unorderedRemove(array, index) {
   if (index < 0 || index >= array.length) {
     return;
@@ -4650,7 +4650,7 @@ function unorderedRemove(array, index) {
   array.length -= 1;
 }
 
-// node_modules/@yume-chan/adb-daemon-webusb/esm/error.js
+// ../ts/node_modules/@yume-chan/adb-daemon-webusb/esm/error.js
 var DeviceBusyError = class extends Error {
   constructor(cause) {
     super("The device is already in used by another program", {
@@ -4659,7 +4659,7 @@ var DeviceBusyError = class extends Error {
   }
 };
 
-// node_modules/@yume-chan/adb-daemon-webusb/esm/utils.js
+// ../ts/node_modules/@yume-chan/adb-daemon-webusb/esm/utils.js
 function isErrorName(e, name) {
   return typeof e === "object" && e !== null && "name" in e && e.name === name;
 }
@@ -4750,7 +4750,7 @@ function matchFilters(device, filters, exclusionFilters) {
   return false;
 }
 
-// node_modules/@yume-chan/adb-daemon-webusb/esm/device.js
+// ../ts/node_modules/@yume-chan/adb-daemon-webusb/esm/device.js
 var AdbDefaultInterfaceFilter = {
   classCode: 255,
   subclassCode: 66,
@@ -4935,7 +4935,7 @@ var AdbDaemonWebUsbDevice = class _AdbDaemonWebUsbDevice {
   }
 };
 
-// node_modules/@yume-chan/adb-daemon-webusb/esm/observer.js
+// ../ts/node_modules/@yume-chan/adb-daemon-webusb/esm/observer.js
 var AdbDaemonWebUsbDeviceObserver = class _AdbDaemonWebUsbDeviceObserver {
   static async create(usb, options = {}) {
     const devices = await usb.getDevices();
@@ -5001,7 +5001,7 @@ var AdbDaemonWebUsbDeviceObserver = class _AdbDaemonWebUsbDeviceObserver {
   }
 };
 
-// node_modules/@yume-chan/adb-daemon-webusb/esm/manager.js
+// ../ts/node_modules/@yume-chan/adb-daemon-webusb/esm/manager.js
 var AdbDaemonWebUsbDeviceManager = class _AdbDaemonWebUsbDeviceManager {
   /**
    * Gets the instance of {@link AdbDaemonWebUsbDeviceManager} using browser WebUSB implementation.
@@ -5060,7 +5060,7 @@ var AdbDaemonWebUsbDeviceManager = class _AdbDaemonWebUsbDeviceManager {
   }
 };
 
-// node_modules/@yume-chan/adb-credential-web/esm/index.js
+// ../ts/node_modules/@yume-chan/adb-credential-web/esm/index.js
 function openDatabase() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("Tango", 1);
@@ -6576,104 +6576,126 @@ var DECAID_BASE = LOCAL ? "decaid/" : "https://fast.decentespresso.com/web/decen
 var HELP_APK = "decent-help.apk";
 var $ = (id) => document.getElementById(id);
 var dev = new URLSearchParams(location.search).has("dev");
-var warnings = [];
 var STUCK = "Nothing has happened for 5 minutes. Unplug the tablet and plug it back in. If that doesn't help: restart the tablet (hold the side button and volume down, then tap Restart), plug it in and click the button again.";
-var lastLog = Date.now();
-var quietUntil = 0;
-var watchdogShown = false;
-var ui = {
-  log(msg) {
-    lastLog = Date.now();
-    if (watchdogShown) {
-      watchdogShown = false;
-      banner(null);
-    }
-    const t = (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8);
-    $("log").textContent += `${t} ${msg}
+var esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+var runs = /* @__PURE__ */ new Map();
+function makeCard(serial, name) {
+  const old = document.querySelector(`.tablet[data-serial="${CSS.escape(serial)}"]`);
+  if (old) old.remove();
+  const el = document.createElement("section");
+  el.className = "tablet";
+  el.dataset.serial = serial;
+  el.innerHTML = `<header><b>${esc(name)}</b> <span class="serial">${esc(serial)}</span>
+    <button class="secondary close" hidden>Close</button></header>
+    <div class="banner" hidden></div><div class="choice" hidden></div><div class="status"></div><pre class="log"></pre>`;
+  $("tablets").prepend(el);
+  const q2 = (c) => el.querySelector("." + c);
+  q2("close").onclick = () => el.remove();
+  const card = { el, serial, warnings: [], lastLog: Date.now(), quietUntil: 0, watchdogShown: false };
+  card.banner = (text) => {
+    q2("banner").hidden = !text;
+    q2("banner").textContent = text || "";
+  };
+  card.status = (text, cls = "") => {
+    q2("status").textContent = text;
+    q2("status").className = "status " + cls;
+  };
+  card.finished = () => {
+    q2("close").hidden = false;
+  };
+  const ui2 = card.ui = {
+    log(msg) {
+      card.lastLog = Date.now();
+      if (card.watchdogShown) {
+        card.watchdogShown = false;
+        card.banner(null);
+      }
+      const t = (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), log = q2("log");
+      log.textContent += `${t} ${msg}
 `;
-    $("log").scrollTop = $("log").scrollHeight;
-    console.log(msg);
-  },
-  say(title) {
-    ui.log(`== ${title}`);
-    $("status").textContent = title;
-  },
-  ok(msg) {
-    ui.log(`   \u2713 ${msg}`);
-  },
-  warn(msg) {
-    ui.log(`   ! ${msg}`);
-    warnings.push(msg);
-  },
-  replug() {
-    banner("The tablet stopped answering over USB. Unplug the tablet's cable and plug it back in: the page carries on by itself.");
-    ui.log("!! the tablet refuses the USB keyboard: unplug it and plug it back in");
-  },
-  replugDone() {
-    banner(null);
-  },
-  stuck(msg) {
-    banner(msg);
-    ui.log("!! " + msg);
-  },
-  // Remember the Wi-Fi networks the tablet saw, for the Wi-Fi name list next time.
-  sawNetworks(names) {
-    localStorage.setItem("wifi-seen", JSON.stringify(names.slice(0, 40)));
-    fillSeen();
-  },
-  allowQuiet(ms) {
-    quietUntil = Math.max(quietUntil, Date.now() + ms);
-  }
-};
-window.addEventListener("beforeunload", (e) => {
-  if (running) e.preventDefault();
-});
-navigator.usb?.addEventListener("disconnect", () => {
-  if (running) ui.log("   (the tablet left USB)");
-});
-setInterval(() => {
-  if (running && !watchdogShown && Date.now() - lastLog > 5 * 6e4 && Date.now() > quietUntil) {
-    watchdogShown = true;
-    banner(STUCK);
-  }
-}, 15e3);
-function choose(question, options) {
-  return new Promise((resolve) => {
-    const box = $("choice");
+      log.scrollTop = log.scrollHeight;
+      console.log(`[${serial}] ${msg}`);
+    },
+    say(title) {
+      ui2.log(`== ${title}`);
+      card.status(title);
+    },
+    ok(msg) {
+      ui2.log(`   \u2713 ${msg}`);
+    },
+    warn(msg) {
+      ui2.log(`   ! ${msg}`);
+      card.warnings.push(msg);
+    },
+    replug() {
+      card.banner("This tablet stopped answering over USB. Unplug its cable and plug it back in: the page carries on by itself.");
+      ui2.log("!! the tablet refuses the USB keyboard: unplug it and plug it back in");
+    },
+    replugDone() {
+      card.banner(null);
+    },
+    stuck(msg) {
+      card.banner(msg);
+      ui2.log("!! " + msg);
+    },
+    // Remember the Wi-Fi networks the tablet saw, for the Wi-Fi name list next time.
+    sawNetworks(names) {
+      localStorage.setItem("wifi-seen", JSON.stringify(names.slice(0, 40)));
+      fillSeen();
+    },
+    allowQuiet(ms) {
+      card.quietUntil = Math.max(card.quietUntil, Date.now() + ms);
+    }
+  };
+  card.choose = (question, options) => new Promise((resolve) => {
+    const box = q2("choice");
     box.hidden = false;
-    box.innerHTML = `<p>${question}</p>` + options.map(([k, t], i) => `<button data-k="${k}" class="${i ? "secondary" : ""}">${t}</button>`).join("");
+    box.innerHTML = `<p>${esc(question)}</p>` + options.map(([k, t], i) => `<button data-k="${k}" class="${i ? "secondary" : ""}">${esc(t)}</button>`).join("");
     box.querySelectorAll("button").forEach((b) => b.onclick = () => {
       box.hidden = true;
       box.innerHTML = "";
-      ui.log(`   chose: ${b.textContent}`);
+      ui2.log(`   chose: ${b.textContent}`);
       resolve(b.dataset.k);
     });
   });
+  return card;
 }
-async function tryAnyway(reason) {
-  ui.warn(`${reason[0].toUpperCase() + reason.slice(1)}: trying anyway. If it gets stuck, the page says what to do.`);
+window.addEventListener("beforeunload", (e) => {
+  if (runs.size) e.preventDefault();
+});
+navigator.usb?.addEventListener("disconnect", (e) => runs.get(e.device.serialNumber)?.ui.log("   (the tablet left USB)"));
+setInterval(() => {
+  for (const c of runs.values())
+    if (!c.watchdogShown && Date.now() - c.lastLog > 5 * 6e4 && Date.now() > c.quietUntil) {
+      c.watchdogShown = true;
+      c.banner(STUCK);
+    }
+}, 15e3);
+function banner(text) {
+  $("banner").hidden = !text;
+  $("banner").textContent = text || "";
 }
-async function waitForReset(pad, serial) {
+window.__log = () => document.querySelector(".tablet .log")?.textContent || "";
+async function tryAnyway(ui2, reason) {
+  ui2.warn(`${reason[0].toUpperCase() + reason.slice(1)}: trying anyway. If it gets stuck, the page says what to do.`);
+}
+async function waitForReset(pad, serial, card) {
+  const ui2 = card.ui;
   pad.stopKeepAwake();
   const present = async () => (await navigator.usb.getDevices()).some((x) => x.serialNumber === serial);
   for (let i = 0; i < 60 && await present(); i++) await sleep(2e3);
-  ui.log("   the tablet is erasing itself (a few minutes)");
-  ui.allowQuiet(15 * 6e4);
+  ui2.log("   the tablet is erasing itself (a few minutes)");
+  ui2.allowQuiet(15 * 6e4);
   for (let i = 0; i < 300 && !await present(); i++) await sleep(2e3);
-  ui.log("   back on USB: waiting for the first setup screen (a few minutes)");
+  ui2.log("   back on USB: waiting for the first setup screen (a few minutes)");
   const back = Date.now();
   await pad.waitForQuietUsb(6e4, 10 * 6e4);
   while (Date.now() - back < 4 * 6e4) await sleep(5e3);
   await sleep(1e4);
   await pad.connect();
-  banner(null);
+  card.banner(null);
   pad.startKeepAwake();
 }
-function banner(text) {
-  $("banner").hidden = !text;
-  $("banner").textContent = text || "";
-}
-window.__log = () => $("log").textContent;
 $("supported").textContent = PROFILES.map((p) => `${p.name} (${p.models.join(", ")})`).join("; ");
 if (!navigator.usb) {
   $("unsupported").hidden = false;
@@ -6755,29 +6777,30 @@ async function wifiDetails() {
   }
   return { ssid, pass };
 }
+var hasCard = (serial) => !!document.querySelector(`.tablet[data-serial="${CSS.escape(serial)}"]`);
 async function pickTablet() {
-  const find = async () => (await navigator.usb.getDevices()).find((x) => x.vendorId === SAMSUNG);
-  let d = await find();
-  if (!d && localStorage.getItem("tabletPicked")) {
-    banner("Plug the tablet in");
-    const wait = new Promise((ok) => navigator.usb.addEventListener("connect", ok, { once: true }));
-    const timeout = sleep(4e3).then(() => null);
-    while (!d) {
-      await Promise.race([wait, timeout.then(() => sleep(2e3))]);
-      d = await find();
-    }
-    banner(null);
-  }
-  if (!d) d = await navigator.usb.requestDevice({ filters: [{ vendorId: SAMSUNG }] });
-  localStorage.setItem("tabletPicked", "1");
-  ui.log(`tablet ${d.serialNumber} (${d.productName || "Samsung"})`);
+  const free = (await navigator.usb.getDevices()).find((x) => x.vendorId === SAMSUNG && !hasCard(x.serialNumber));
+  if (free) return free;
+  const d = await navigator.usb.requestDevice({ filters: [{ vendorId: SAMSUNG }] });
+  if (runs.has(d.serialNumber)) throw new Error("that tablet is already being set up: pick another one");
   return d;
 }
-var running = false;
-var openTablet = null;
+var downloads = null;
+function download(log) {
+  downloads ??= Promise.all([
+    fetchDecaid(DECAID_BASE, log),
+    fetch(HELP_APK).then((r) => {
+      if (!r.ok) throw new Error("Decent Help app not found");
+      return r.arrayBuffer();
+    }).then((b) => new Uint8Array(b))
+  ]).catch((e) => {
+    downloads = null;
+    throw e;
+  });
+  return downloads;
+}
 $("start").onclick = async () => {
-  if (running) return;
-  if (!$("ssid").value.trim() && !LOCAL) {
+  if (!$("ssid").value.trim() && !LOCAL && !runs.size) {
     $("start").disabled = true;
     const k = await choose(
       "No Wi-Fi is filled in. Without it the tablet can't get Samsung's software updates.",
@@ -6790,28 +6813,56 @@ $("start").onclick = async () => {
       return;
     }
   }
-  running = true;
-  $("start").disabled = true;
-  warnings.length = 0;
   banner(null);
-  const from = dev ? $("from").value : "welcome";
-  let pad = null;
+  if (picking) return;
+  let d;
+  picking = true;
   try {
-    const d = await pickTablet();
-    ui.say("Downloading Decaid and Decent Help");
-    const [decaid, helpApk] = await Promise.all([
-      fetchDecaid(DECAID_BASE, ui.log),
-      fetch(HELP_APK).then((r) => {
-        if (!r.ok) throw new Error("Decent Help app not found");
-        return r.arrayBuffer();
-      }).then((b) => new Uint8Array(b))
-    ]);
-    pad = new Pad(ui.log, { onReplug: ui.replug, onBack: ui.replugDone });
+    d = await pickTablet();
+  } catch (e) {
+    if (e.name !== "NotFoundError") banner(e.message || String(e));
+    return;
+  } finally {
+    picking = false;
+  }
+  const card = makeCard(d.serialNumber, d.productName || "Samsung tablet");
+  runs.set(d.serialNumber, card);
+  $("start").textContent = "Connect another tablet";
+  try {
+    await setUp(d, card, dev ? $("from").value : "welcome");
+  } finally {
+    runs.delete(d.serialNumber);
+    card.finished();
+    if (!runs.size) $("start").textContent = START;
+  }
+};
+var START = $("start").textContent;
+var picking = false;
+function choose(question, options) {
+  return new Promise((resolve) => {
+    const box = $("choice");
+    box.hidden = false;
+    box.innerHTML = `<p>${esc(question)}</p>` + options.map(([k, t], i) => `<button data-k="${k}" class="${i ? "secondary" : ""}">${esc(t)}</button>`).join("");
+    box.querySelectorAll("button").forEach((b) => b.onclick = () => {
+      box.hidden = true;
+      box.innerHTML = "";
+      resolve(b.dataset.k);
+    });
+  });
+}
+async function setUp(d, card, from) {
+  const ui2 = card.ui, choose2 = card.choose;
+  let pad = null, openTablet = null;
+  ui2.log(`tablet ${d.serialNumber} (${d.productName || "Samsung"})`);
+  try {
+    ui2.say("Downloading Decaid and Decent Help");
+    const [decaid, helpApk] = await download(ui2.log);
+    pad = new Pad(ui2.log, { onReplug: ui2.replug, onBack: ui2.replugDone });
     pad.serial = d.serialNumber;
-    window.__dev.pad = pad;
+    window.__dev.pads[d.serialNumber] = pad;
     const startPad = async () => {
       await pad.connect();
-      banner(null);
+      card.banner(null);
       pad.startKeepAwake();
       await pad.do(() => pad.wake());
       await sleep(1e3);
@@ -6820,65 +6871,65 @@ $("start").onclick = async () => {
     };
     let tablet = null, known2 = null, info = null, setupFrom = from?.startsWith("s:") ? from.slice(2) : "prepare";
     if (await findAdbDevice(d.serialNumber)) {
-      ui.say("USB debugging is on: checking the tablet");
-      tablet = openTablet = await Tablet.connect(d.serialNumber, ui.log, { timeoutMs: 2e4, firstTryMs: 15e3 }).catch(() => null);
-      if (!tablet) ui.log("   adb doesn't answer by itself: trying with the USB keyboard");
+      ui2.say("USB debugging is on: checking the tablet");
+      tablet = openTablet = await Tablet.connect(d.serialNumber, ui2.log, { timeoutMs: 2e4, firstTryMs: 15e3 }).catch(() => null);
+      if (!tablet) ui2.log("   adb doesn't answer by itself: trying with the USB keyboard");
     }
     if (!tablet) {
       await startPad();
       info = await mtpInfo(pad.dev).catch(() => null);
       if (await findAdbDevice(d.serialNumber)) {
-        tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true }).catch((e) => {
-          ui.log(`   adb doesn't answer (${e.message}): going through the setup screens`);
+        tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui2, { quick: true }).catch((e) => {
+          ui2.log(`   adb doesn't answer (${e.message}): going through the setup screens`);
           return null;
         });
       }
     }
     if (tablet) {
-      const probe = new Setup(tablet, ui, {}), s = await probe.state();
-      ui.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
+      const probe = new Setup(tablet, ui2, {}), s = await probe.state();
+      ui2.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
       const profile = profileFor(s.model);
       if (!profile) throw new Error(`this is a ${s.model}: no setup is known for it`);
       if (!profile.android.includes(s.android))
-        await tryAnyway(`${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
-      ui.ok(`known tablet: ${profile.name}`);
+        await tryAnyway(ui2, `${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
+      ui2.ok(`known tablet: ${profile.name}`);
       known2 = profile;
       if (s.setUp && from === "welcome") {
-        const c = await choose("This tablet has already been set up.", [["erase", "Erase it and set it up again"], ["reapply", "Set it up again without erasing"], ["cancel", "Cancel"]]);
+        const c = await choose2("This tablet has already been set up.", [["erase", "Erase it and set it up again"], ["reapply", "Set it up again without erasing"], ["cancel", "Cancel"]]);
         if (c === "cancel") throw new Error("cancelled");
         if (c === "erase") {
           const why = probe.resetBlocker(s);
           if (why) throw new Error("can't erase it from here: " + why);
-          ui.say("Factory reset");
+          ui2.say("Factory reset");
           await probe.factoryReset();
           await tablet.close();
           tablet = null;
-          await waitForReset(pad, d.serialNumber);
+          await waitForReset(pad, d.serialNumber, card);
           setupFrom = "prepare";
         }
       }
     }
     if (!tablet) {
-      if (known2) ui.log("   (model and software already checked over adb before the erase)");
+      if (known2) ui2.log("   (model and software already checked over adb before the erase)");
       else {
-        ui.say("Identifying the tablet");
+        ui2.say("Identifying the tablet");
         if (info) {
-          ui.log(`   ${info.model}, Samsung software ${info.firmware}`);
+          ui2.log(`   ${info.model}, Samsung software ${info.firmware}`);
           const v = judgeBeforeWizard(info);
-          if (!v.ok) await tryAnyway(v.reason);
-          if (v.ok) ui.ok(`known tablet and software: ${v.profile.name}`);
+          if (!v.ok) await tryAnyway(ui2, v.reason);
+          if (v.ok) ui2.ok(`known tablet and software: ${v.profile.name}`);
         } else {
-          ui.log(`   couldn't read the model over USB (${mtpInfo.lastError || "no answer"}): carrying on, it's checked over adb after the setup screens`);
+          ui2.log(`   couldn't read the model over USB (${mtpInfo.lastError || "no answer"}): carrying on, it's checked over adb after the setup screens`);
         }
       }
-      const clicks = steps(pad, ui);
+      const clicks = steps(pad, ui2);
       let ci = clicks.findIndex(([k]) => k === from);
       if (ci < 0) ci = 0;
       for (const [, title, fn] of clicks.slice(ci)) {
-        ui.say(title);
+        ui2.say(title);
         await fn();
       }
-      ui.say("Connecting adb");
+      ui2.say("Connecting adb");
       const step = (key) => clicks.find(([k]) => k === key)[2];
       const redo = [
         ["turning it on again in Developer options", async () => {
@@ -6891,19 +6942,19 @@ $("start").onclick = async () => {
           await step("usb_debugging")();
         }]
       ];
-      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { redo });
+      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui2, { redo });
       if (!known2 && !info) {
-        const s = await new Setup(tablet, ui, {}).state(), profile = profileFor(s.model);
-        ui.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
+        const s = await new Setup(tablet, ui2, {}).state(), profile = profileFor(s.model);
+        ui2.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
         if (!profile) throw new Error(`this is a ${s.model}: no setup is known for it`);
-        if (!profile.android.includes(s.android)) ui.warn(`${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
-        else ui.ok(`known tablet: ${profile.name}`);
+        if (!profile.android.includes(s.android)) ui2.warn(`${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
+        else ui2.ok(`known tablet: ${profile.name}`);
       }
     }
-    ui.ok("adb works: USB debugging is on and this browser is allowed");
+    ui2.ok("adb works: USB debugging is on and this browser is allowed");
     await pad.release();
     pad = null;
-    const setup = new Setup(tablet, ui, {
+    const setup = new Setup(tablet, ui2, {
       decaid,
       helpApk,
       wifi: await wifiDetails(),
@@ -6915,14 +6966,15 @@ $("start").onclick = async () => {
     } finally {
       openTablet = setup.t;
     }
-    ui.say("Done");
-    $("status").className = "done";
-    $("status").textContent = warnings.length ? `Done, with ${warnings.length} thing(s) to check (marked ! below)` : "Done: unplug the tablet";
-    ui.log("   Still to do by hand: pair the tablet with the Bengle in Decaid, then Decaid > Settings > Reset onboarding.");
-    for (const w of warnings) ui.log(`   - ${w}`);
+    ui2.say("Done");
+    const warnings = card.warnings;
+    card.status(warnings.length ? `Done, with ${warnings.length} thing(s) to check (marked ! below)` : "Done: unplug the tablet", "done");
+    card.banner(null);
+    ui2.log("   Still to do by hand: pair the tablet with the Bengle in Decaid, then Decaid > Settings > Reset onboarding.");
+    for (const w of warnings) ui2.log(`   - ${w}`);
   } catch (e) {
-    ui.log("! stopped: " + (e.message || e));
-    $("status").textContent = "Stopped: " + (e.message || e);
+    ui2.log("! stopped: " + (e.message || e));
+    card.status("Stopped: " + (e.message || e));
     console.error(e);
   } finally {
     if (pad) await pad.release();
@@ -6930,8 +6982,6 @@ $("start").onclick = async () => {
       await openTablet.close();
       openTablet = null;
     }
-    running = false;
-    $("start").disabled = false;
   }
-};
-window.__dev = { Tablet, Setup, mtpInfo, Pad, log: ui.log };
+}
+window.__dev = { Tablet, Setup, mtpInfo, Pad, pads: {}, log: (m) => console.log(m) };

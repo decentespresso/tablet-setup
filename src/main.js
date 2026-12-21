@@ -13,57 +13,83 @@ const HELP_APK = "decent-help.apk";
 
 const $ = (id) => document.getElementById(id);
 const dev = new URLSearchParams(location.search).has("dev");
-const warnings = [];
 // Stuck? If nothing happens for 5 minutes (longer during steps that are known to be slow), say how
 // to get going again. The page itself never waits for ever: USB calls give up after a while.
 const STUCK = "Nothing has happened for 5 minutes. Unplug the tablet and plug it back in. If that doesn't help: " +
   "restart the tablet (hold the side button and volume down, then tap Restart), plug it in and click the button again.";
-let lastLog = Date.now(), quietUntil = 0, watchdogShown = false;
-const ui = {
-  log(msg) {
-    lastLog = Date.now();
-    if (watchdogShown) { watchdogShown = false; banner(null); }
-    const t = new Date().toTimeString().slice(0, 8);
-    $("log").textContent += `${t} ${msg}\n`; $("log").scrollTop = $("log").scrollHeight; console.log(msg);
-  },
-  say(title) { ui.log(`== ${title}`); $("status").textContent = title; },
-  ok(msg) { ui.log(`   ✓ ${msg}`); },
-  warn(msg) { ui.log(`   ! ${msg}`); warnings.push(msg); },
-  replug() {
-    banner("The tablet stopped answering over USB. Unplug the tablet's cable and plug it back in: the page carries on by itself.");
-    ui.log("!! the tablet refuses the USB keyboard: unplug it and plug it back in");
-  },
-  replugDone() { banner(null); },
-  stuck(msg) { banner(msg); ui.log("!! " + msg); },
-  // Remember the Wi-Fi networks the tablet saw, for the Wi-Fi name list next time.
-  sawNetworks(names) { localStorage.setItem("wifi-seen", JSON.stringify(names.slice(0, 40))); fillSeen(); },
-  allowQuiet(ms) { quietUntil = Math.max(quietUntil, Date.now() + ms); },
-};
-// Leaving (or reloading) the page mid-run while the tablet is busy can crash Chrome: unplug first.
-window.addEventListener("beforeunload", (e) => { if (running) e.preventDefault(); });
-navigator.usb?.addEventListener("disconnect", () => { if (running) ui.log("   (the tablet left USB)"); });
-setInterval(() => {
-  if (running && !watchdogShown && Date.now() - lastLog > 5 * 60000 && Date.now() > quietUntil) {
-    watchdogShown = true; banner(STUCK);
-  }
-}, 15000);
-// Ask the person running the page; resolves with the chosen key.
-function choose(question, options) {
-  return new Promise((resolve) => {
-    const box = $("choice"); box.hidden = false;
-    box.innerHTML = `<p>${question}</p>` + options.map(([k, t], i) => `<button data-k="${k}" class="${i ? "secondary" : ""}">${t}</button>`).join("");
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+// One page sets up several tablets at once: each gets its own card (status, red box, questions, log)
+// and its own run. The USB keyboard, adb and the setup steps already keep each tablet apart by its
+// serial number. One visible tab rather than a tab per tablet: Chrome slows the timers of hidden tabs
+// to once a minute after 5 minutes, and the runs depend on their timing.
+const runs = new Map();      // serial -> card, while a run is going
+
+function makeCard(serial, name) {
+  const old = document.querySelector(`.tablet[data-serial="${CSS.escape(serial)}"]`);
+  if (old) old.remove();
+  const el = document.createElement("section");
+  el.className = "tablet"; el.dataset.serial = serial;
+  el.innerHTML = `<header><b>${esc(name)}</b> <span class="serial">${esc(serial)}</span>
+    <button class="secondary close" hidden>Close</button></header>
+    <div class="banner" hidden></div><div class="choice" hidden></div><div class="status"></div><pre class="log"></pre>`;
+  $("tablets").prepend(el);
+  const q = (c) => el.querySelector("." + c);
+  q("close").onclick = () => el.remove();
+  const card = { el, serial, warnings: [], lastLog: Date.now(), quietUntil: 0, watchdogShown: false };
+  card.banner = (text) => { q("banner").hidden = !text; q("banner").textContent = text || ""; };
+  card.status = (text, cls = "") => { q("status").textContent = text; q("status").className = "status " + cls; };
+  card.finished = () => { q("close").hidden = false; };
+  const ui = card.ui = {
+    log(msg) {
+      card.lastLog = Date.now();
+      if (card.watchdogShown) { card.watchdogShown = false; card.banner(null); }
+      const t = new Date().toTimeString().slice(0, 8), log = q("log");
+      log.textContent += `${t} ${msg}\n`; log.scrollTop = log.scrollHeight; console.log(`[${serial}] ${msg}`);
+    },
+    say(title) { ui.log(`== ${title}`); card.status(title); },
+    ok(msg) { ui.log(`   ✓ ${msg}`); },
+    warn(msg) { ui.log(`   ! ${msg}`); card.warnings.push(msg); },
+    replug() {
+      card.banner("This tablet stopped answering over USB. Unplug its cable and plug it back in: the page carries on by itself.");
+      ui.log("!! the tablet refuses the USB keyboard: unplug it and plug it back in");
+    },
+    replugDone() { card.banner(null); },
+    stuck(msg) { card.banner(msg); ui.log("!! " + msg); },
+    // Remember the Wi-Fi networks the tablet saw, for the Wi-Fi name list next time.
+    sawNetworks(names) { localStorage.setItem("wifi-seen", JSON.stringify(names.slice(0, 40))); fillSeen(); },
+    allowQuiet(ms) { card.quietUntil = Math.max(card.quietUntil, Date.now() + ms); },
+  };
+  // Ask the person running the page; resolves with the chosen key.
+  card.choose = (question, options) => new Promise((resolve) => {
+    const box = q("choice"); box.hidden = false;
+    box.innerHTML = `<p>${esc(question)}</p>` + options.map(([k, t], i) => `<button data-k="${k}" class="${i ? "secondary" : ""}">${esc(t)}</button>`).join("");
     box.querySelectorAll("button").forEach((b) => (b.onclick = () => { box.hidden = true; box.innerHTML = ""; ui.log(`   chose: ${b.textContent}`); resolve(b.dataset.k); }));
   });
+  return card;
 }
+
+// Leaving (or reloading) the page mid-run while a tablet is busy can crash Chrome: unplug first.
+window.addEventListener("beforeunload", (e) => { if (runs.size) e.preventDefault(); });
+navigator.usb?.addEventListener("disconnect", (e) => runs.get(e.device.serialNumber)?.ui.log("   (the tablet left USB)"));
+setInterval(() => {
+  for (const c of runs.values())
+    if (!c.watchdogShown && Date.now() - c.lastLog > 5 * 60000 && Date.now() > c.quietUntil) { c.watchdogShown = true; c.banner(STUCK); }
+}, 15000);
+// The page's own red box, for messages that aren't about one tablet.
+function banner(text) { $("banner").hidden = !text; $("banner").textContent = text || ""; }
+// For test scripts: the newest card's log.
+window.__log = () => document.querySelector(".tablet .log")?.textContent || "";
 
 // A tablet or Samsung software this page doesn't know: say so and carry on. If a step then gets
 // stuck, the page says what to do (John: always try, never ask "try anyway").
-async function tryAnyway(reason) {
+async function tryAnyway(ui, reason) {
   ui.warn(`${reason[0].toUpperCase() + reason.slice(1)}: trying anyway. If it gets stuck, the page says what to do.`);
 }
 
 // After a factory reset: wait for the tablet to leave USB, come back, and reach its first screen.
-async function waitForReset(pad, serial) {
+async function waitForReset(pad, serial, card) {
+  const ui = card.ui;
   pad.stopKeepAwake();
   const present = async () => (await navigator.usb.getDevices()).some((x) => x.serialNumber === serial);
   for (let i = 0; i < 60 && (await present()); i++) await sleep(2000);
@@ -79,12 +105,9 @@ async function waitForReset(pad, serial) {
   // still jammed it (2026-12-19, Mac), and tablets left a few minutes at the first screen never did.
   while (Date.now() - back < 4 * 60000) await sleep(5000);
   await sleep(10000);
-  await pad.connect(); banner(null);
+  await pad.connect(); card.banner(null);
   pad.startKeepAwake();
 }
-
-function banner(text) { $("banner").hidden = !text; $("banner").textContent = text || ""; }
-window.__log = () => $("log").textContent;
 
 $("supported").textContent = PROFILES.map((p) => `${p.name} (${p.models.join(", ")})`).join("; ");
 
@@ -150,53 +173,78 @@ async function wifiDetails() {
   return { ssid, pass };
 }
 
-// A tablet this browser was allowed to use before only shows in getDevices() while it's plugged
-// in, so once one has been picked, wait for it rather than open Chrome's picker again.
+// A tablet this browser may already use and that has no box on the page yet (one that has just
+// finished may still be plugged in); otherwise Chrome's list (it only opens right after a click).
+// A test script's click can't open the list, so tablets this browser was allowed before are taken
+// without it.
+const hasCard = (serial) => !!document.querySelector(`.tablet[data-serial="${CSS.escape(serial)}"]`);
 async function pickTablet() {
-  const find = async () => (await navigator.usb.getDevices()).find((x) => x.vendorId === SAMSUNG);
-  let d = await find();
-  if (!d && localStorage.getItem("tabletPicked")) {
-    banner("Plug the tablet in");
-    const wait = new Promise((ok) => navigator.usb.addEventListener("connect", ok, { once: true }));
-    const timeout = sleep(4000).then(() => null);
-    while (!d) { await Promise.race([wait, timeout.then(() => sleep(2000))]); d = await find(); }
-    banner(null);
-  }
-  if (!d) d = await navigator.usb.requestDevice({ filters: [{ vendorId: SAMSUNG }] });
-  localStorage.setItem("tabletPicked", "1");
-  ui.log(`tablet ${d.serialNumber} (${d.productName || "Samsung"})`);
+  const free = (await navigator.usb.getDevices()).find((x) => x.vendorId === SAMSUNG && !hasCard(x.serialNumber));
+  if (free) return free;
+  const d = await navigator.usb.requestDevice({ filters: [{ vendorId: SAMSUNG }] });
+  if (runs.has(d.serialNumber)) throw new Error("that tablet is already being set up: pick another one");
   return d;
 }
 
-let running = false, openTablet = null;
+// Decaid and Decent Help, downloaded once for all the tablets of this page.
+let downloads = null;
+function download(log) {
+  downloads ??= Promise.all([
+    fetchDecaid(DECAID_BASE, log),
+    fetch(HELP_APK).then((r) => { if (!r.ok) throw new Error("Decent Help app not found"); return r.arrayBuffer(); }).then((b) => new Uint8Array(b)),
+  ]).catch((e) => { downloads = null; throw e; });
+  return downloads;
+}
+
 $("start").onclick = async () => {
-  if (running) return;
-  if (!$("ssid").value.trim() && !LOCAL) {
+  if (!$("ssid").value.trim() && !LOCAL && !runs.size) {
     $("start").disabled = true;
     const k = await choose("No Wi-Fi is filled in. Without it the tablet can't get Samsung's software updates.",
       [["go", "Set it up without Wi-Fi"], ["back", "Go back and fill in Wi-Fi"]]);
     $("start").disabled = false;
     if (k === "back") { $("wifi").open = true; $("ssid").focus(); return; }
   }
-  running = true; $("start").disabled = true; warnings.length = 0; banner(null);
-  const from = dev ? $("from").value : "welcome";
-  let pad = null;
+  banner(null);
+  if (picking) return;
+  let d;
+  picking = true;
+  try { d = await pickTablet(); }               // first: Chrome only shows its list right after a click
+  catch (e) { if (e.name !== "NotFoundError") banner(e.message || String(e)); return; }
+  finally { picking = false; }
+  const card = makeCard(d.serialNumber, d.productName || "Samsung tablet");
+  runs.set(d.serialNumber, card);
+  $("start").textContent = "Connect another tablet";
+  try { await setUp(d, card, dev ? $("from").value : "welcome"); }
+  finally { runs.delete(d.serialNumber); card.finished(); if (!runs.size) $("start").textContent = START; }
+};
+const START = $("start").textContent;
+let picking = false;
+
+// The page's own question (before any tablet is picked).
+function choose(question, options) {
+  return new Promise((resolve) => {
+    const box = $("choice"); box.hidden = false;
+    box.innerHTML = `<p>${esc(question)}</p>` + options.map(([k, t], i) => `<button data-k="${k}" class="${i ? "secondary" : ""}">${esc(t)}</button>`).join("");
+    box.querySelectorAll("button").forEach((b) => (b.onclick = () => { box.hidden = true; box.innerHTML = ""; resolve(b.dataset.k); }));
+  });
+}
+
+// The whole run for one tablet.
+async function setUp(d, card, from) {
+  const ui = card.ui, choose = card.choose;
+  let pad = null, openTablet = null;
+  ui.log(`tablet ${d.serialNumber} (${d.productName || "Samsung"})`);
   try {
-    const d = await pickTablet();               // first: Chrome only shows its list right after a click
     ui.say("Downloading Decaid and Decent Help");
-    const [decaid, helpApk] = await Promise.all([
-      fetchDecaid(DECAID_BASE, ui.log),
-      fetch(HELP_APK).then((r) => { if (!r.ok) throw new Error("Decent Help app not found"); return r.arrayBuffer(); }).then((b) => new Uint8Array(b)),
-    ]);
+    const [decaid, helpApk] = await download(ui.log);
     pad = new Pad(ui.log, { onReplug: ui.replug, onBack: ui.replugDone });
     pad.serial = d.serialNumber;
-    window.__dev.pad = pad;      // for debugging from the console
+    window.__dev.pads[d.serialNumber] = pad;      // for debugging from the console
     const startPad = async () => {
-      await pad.connect(); banner(null);
+      await pad.connect(); card.banner(null);
       pad.startKeepAwake();
       await pad.do(() => pad.wake()); await sleep(1000); await pad.do(() => pad.wake()); await sleep(2000);   // screen on
     };
-
     let tablet = null, known = null, info = null, setupFrom = from?.startsWith("s:") ? from.slice(2) : "prepare";
     // A tablet with USB debugging on that already allows this browser: adb alone, no USB keyboard.
     // Every USB keyboard jam on a set-up tablet came on its first keyboard contact (minutes after a
@@ -224,7 +272,7 @@ $("start").onclick = async () => {
       const profile = profileFor(s.model);
       if (!profile) throw new Error(`this is a ${s.model}: no setup is known for it`);
       if (!profile.android.includes(s.android))
-        await tryAnyway(`${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
+        await tryAnyway(ui, `${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
       ui.ok(`known tablet: ${profile.name}`); known = profile;
       if (s.setUp && from === "welcome") {
         const c = await choose("This tablet has already been set up.", [["erase", "Erase it and set it up again"], ["reapply", "Set it up again without erasing"], ["cancel", "Cancel"]]);
@@ -234,7 +282,7 @@ $("start").onclick = async () => {
           if (why) throw new Error("can't erase it from here: " + why);
           ui.say("Factory reset");
           await probe.factoryReset(); await tablet.close(); tablet = null;
-          await waitForReset(pad, d.serialNumber);
+          await waitForReset(pad, d.serialNumber, card);
           setupFrom = "prepare";
         }
       }
@@ -246,7 +294,7 @@ $("start").onclick = async () => {
         if (info) {
           ui.log(`   ${info.model}, Samsung software ${info.firmware}`);
           const v = judgeBeforeWizard(info);
-          if (!v.ok) await tryAnyway(v.reason);
+          if (!v.ok) await tryAnyway(ui, v.reason);
           if (v.ok) ui.ok(`known tablet and software: ${v.profile.name}`);
         } else {
           // The computer's own phone/camera service (macOS ptpcamerad, GNOME gvfs) often holds this USB
@@ -281,17 +329,16 @@ $("start").onclick = async () => {
     });
     try { await setup.run(setupFrom); } finally { openTablet = setup.t; }
     ui.say("Done");
-    $("status").className = "done";
-    $("status").textContent = warnings.length ? `Done, with ${warnings.length} thing(s) to check (marked ! below)` : "Done: unplug the tablet";
-    ui.log("   Still to do by hand: pair the tablet with the Bengle in Decaid, then Decaid > Settings > Reset onboarding.");
+    const warnings = card.warnings;
+    card.status(warnings.length ? `Done, with ${warnings.length} thing(s) to check (marked ! below)` : "Done: unplug the tablet", "done");
+    card.banner(null); ui.log("   Still to do by hand: pair the tablet with the Bengle in Decaid, then Decaid > Settings > Reset onboarding.");
     for (const w of warnings) ui.log(`   - ${w}`);
   } catch (e) {
-    ui.log("! stopped: " + (e.message || e)); $("status").textContent = "Stopped: " + (e.message || e);
+    ui.log("! stopped: " + (e.message || e)); card.status("Stopped: " + (e.message || e));
     console.error(e);
   } finally {
     if (pad) await pad.release();
     if (openTablet) { await openTablet.close(); openTablet = null; }
-    running = false; $("start").disabled = false;
   }
-};
-window.__dev = { Tablet, Setup, mtpInfo, Pad, log: ui.log };
+}
+window.__dev = { Tablet, Setup, mtpInfo, Pad, pads: {}, log: (m) => console.log(m) };
