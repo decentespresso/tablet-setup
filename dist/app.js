@@ -5429,13 +5429,15 @@ function steps(p, ui, variant = "oneui8") {
 }
 var BR = [1720, 1100];
 var ONEUI6 = {
-  finish: [960, 1030],
+  finish: [960, 1045],
   wifiSkipOk: [1141, 1048],
   protectSkipOk: [1091, 1048],
-  softwareInfo: [1064, 665],
-  buildNumber: [989, 675],
-  stayAwake: [1799, 687],
-  usbDebugRow: [1042, 524],
+  // Aimed a little below each row's centre: with three tablets on one computer the pointer went ~5%
+  // short downwards (a click for Software information opened Legal information, 2026-12-21, Linux).
+  softwareInfo: [1064, 690],
+  buildNumber: [989, 700],
+  stayAwake: [1799, 705],
+  usbDebugRow: [1042, 545],
   usbDebugOk: [1499, 1046],
   // "Allow USB debugging?" for this browser: "Always allow" and Allow (keys pressed Cancel here)
   allowAlways: [742, 973],
