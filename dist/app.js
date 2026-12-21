@@ -6464,8 +6464,8 @@ var Setup = class {
     if (this.o.videos) await this.playVideos();
   }
   // The sound tells whoever is nearby that the tablet is ready: Decent's YouTube uploads, one
-  // after another, in Chrome (the YouTube app is removed with the bloatware). YouTube starts it
-  // muted (Chrome only plays sound after a tap), so the page taps "Tap to unmute".
+  // after another, in Chrome (the YouTube app is removed with the bloatware). The page taps the
+  // newest video in the list, which plays it with sound.
   async playVideos() {
     if (this.o.forgetWifi) {
       this.ui.log("   (no videos at the end: the Wi-Fi was forgotten)");
@@ -6479,17 +6479,26 @@ var Setup = class {
     await this.run_("cmd media_session volume --stream 3 --set 10");
     await sleep(2e3);
     await this.run_(`am start -a android.intent.action.VIEW -p com.android.chrome -d ${q(VIDEOS)}`);
-    const playing = async () => (await this.sh("dumpsys audio").catch(() => "")).split("\n").some((l) => /AudioPlaybackConfiguration/.test(l) && /state:started/.test(l) && /USAGE_MEDIA\b/.test(l));
-    for (let i = 0; i < 8 && !await playing(); i++) {
+    const stream = async () => (await this.sh("dumpsys audio").catch(() => "")).split("\n").some((l) => /AudioPlaybackConfiguration/.test(l) && /state:started/.test(l) && /USAGE_MEDIA\b/.test(l));
+    const VIDEO = / by Decent Espresso .* views/;
+    let nodes = [];
+    for (let i = 0; i < 10 && !nodes.some((n) => VIDEO.test(n.desc || n.text)); i++) {
+      await sleep(3e3);
+      nodes = await screen(this.t).catch(() => []);
+    }
+    const first = nodes.find((n) => VIDEO.test(n.desc || n.text));
+    if (first) {
+      await tap(this.t, first.x, first.y);
+      this.ui.log(`   YouTube: ${(first.desc || first.text).split(" by Decent Espresso")[0]}`);
+    }
+    const playing = async () => await stream() && !(await screen(this.t).catch(() => [])).some((n) => /not currently available/.test(n.desc || n.text));
+    for (let i = 0; i < 6 && !await playing(); i++) {
       await sleep(4e3);
-      const nodes = await screen(this.t).catch(() => []);
-      const unmute = nodes.find((n) => /tap to unmute/i.test(n.text || n.desc));
-      const player = nodes.find((n) => n.desc === "YouTube Video Player");
+      const unmute = (await screen(this.t).catch(() => [])).find((n) => /tap to unmute/i.test(n.text || n.desc));
       if (unmute) {
         await tap(this.t, unmute.x, unmute.y);
         this.ui.log("   YouTube: unmuted");
-      } else if (player && i >= 2) await tap(this.t, player.x, player.y);
-      await sleep(2e3);
+      }
     }
     await playing() ? this.ui.ok("playing Decent's YouTube videos (the sound says it's finished)") : this.ui.warn("the YouTube videos didn't start playing");
   }
