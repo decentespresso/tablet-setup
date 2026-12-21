@@ -6560,13 +6560,20 @@ var Setup = class {
     }
     this.ui.say(`Charging: battery ${bat}%, waiting for ${MIN}%`);
     this.ui.log(`   the screen goes off while it charges here; the setup carries on by itself at ${MIN}%`);
+    await this.run_("am force-stop net.tadel.reaprime");
+    await this.run_("input keyevent HOME");
     await this.run_("svc power stayon false");
-    await this.run_("input keyevent SLEEP");
+    await this.run_("settings put system screen_brightness 1");
+    const screenOff = async () => {
+      if (/mWakefulness=Awake/.test(await this.sh("dumpsys power | grep -m1 mWakefulness=").catch(() => ""))) await this.run_("input keyevent SLEEP");
+    };
+    await screenOff();
     const t0 = Date.now();
     let last = bat;
     while (bat < MIN) {
       this.ui.allowQuiet?.(10 * 6e4);
       await sleep(6e4);
+      await screenOff();
       bat = await level();
       const mins = Math.round((Date.now() - t0) / 6e4);
       this.ui.status?.(`Charging: battery ${bat}%, waiting for ${MIN}% (${mins} min so far)`);

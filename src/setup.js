@@ -669,11 +669,19 @@ export class Setup {
     if (bat >= MIN) { this.ui.log(`   battery ${bat}%`); return; }
     this.ui.say(`Charging: battery ${bat}%, waiting for ${MIN}%`);
     this.ui.log(`   the screen goes off while it charges here; the setup carries on by itself at ${MIN}%`);
-    await this.run_("svc power stayon false"); await this.run_("input keyevent SLEEP");
+    // Decaid (left open by an earlier run) keeps the screen awake at full brightness: close it, and
+    // put the screen out again whenever it comes back on (2026-12-21: three tablets lost charge here)
+    await this.run_("am force-stop net.tadel.reaprime"); await this.run_("input keyevent HOME");
+    await this.run_("svc power stayon false"); await this.run_("settings put system screen_brightness 1");
+    const screenOff = async () => {
+      if (/mWakefulness=Awake/.test(await this.sh("dumpsys power | grep -m1 mWakefulness=").catch(() => ""))) await this.run_("input keyevent SLEEP");
+    };
+    await screenOff();
     const t0 = Date.now(); let last = bat;
     while (bat < MIN) {
       this.ui.allowQuiet?.(10 * 60000);
       await sleep(60000);
+      await screenOff();
       bat = await level();
       const mins = Math.round((Date.now() - t0) / 60000);
       this.ui.status?.(`Charging: battery ${bat}%, waiting for ${MIN}% (${mins} min so far)`);
