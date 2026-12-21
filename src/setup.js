@@ -282,6 +282,9 @@ export class Setup {
       for (let i = 0; i < 8; i++) {
         const nodes = await screen(this.t);
         if (await tapText(this.t, nodes, "Download and install")) return true;
+        // the next update may already be downloaded in the background: "Update ready to install"
+        // with Install now (One UI 6 -> 7, 2026-12-21). The loop below taps it.
+        if (nodes.some((n) => n.text === "Install now")) return true;
         // after an update's restart Settings may first say "Software update is available": Later | Open
         if (nodes.some((n) => /software update is available/i.test(n.text)) && (await tapText(this.t, nodes, "Open"))) { await sleep(3000); continue; }
         await sleep(2000);
@@ -405,7 +408,7 @@ export class Setup {
     await this.check("secure", "immersive_mode_confirmations", "confirmed", "no full-screen notice over Decaid");
     // Landscape, always: a tablet standing upright turned to portrait after the setup screens, and
     // every home-screen position below is for landscape (2026-12-21). 1 = turned 90 degrees.
-    await this.put("system", "accelerometer_rotation", 0); await this.put("system", "user_rotation", 1);
+    await this.lockLandscape();
     await this.check("system", "user_rotation", 1, "screen locked in landscape");
     await this.put("global", "device_name", DEVICE_NAME); await this.put("system", "device_name", DEVICE_NAME); await this.put("secure", "bluetooth_name", DEVICE_NAME);
     await this.run_("svc bluetooth disable"); await sleep(2000); await this.run_("svc bluetooth enable"); await sleep(4000);
@@ -576,7 +579,9 @@ export class Setup {
     const node = all(doc).find((n) => appName(n) === name && attr(n, "package") === LAUNCHER);
     if (!node) { this.ui.log(`   ! ${name} not found in the app list`); await this.goHome(); return; }
     const [x1, y1] = centre(node);
-    await this.motion("DOWN", x1, y1); await sleep(1400);           // hold: the app list gives way to the home screen
+    // hold: the app list gives way to the home screen. One UI 6 (Android 14) needs longer: after 1.4 s
+    // the drag stayed in the app list and the launcher was left stuck mid-drag (2026-12-21).
+    await this.motion("DOWN", x1, y1); await sleep((await this.release()) === "14" ? 2500 : 1400);
     await this.motion("MOVE", x1 + 40, y1 + 40); await sleep(1200);
     for (let i = 1; i <= 10; i++) { await this.motion("MOVE", x1 + 40 + (x - x1 - 40) * i / 10, y1 + 40 + (y - y1 - 40) * i / 10); await sleep(60); }
     await sleep(1000); await this.motion("UP", x, y); await sleep(1800);
@@ -586,7 +591,21 @@ export class Setup {
 
   byId(doc, rid) { return all(doc).find((n) => attr(n, "resource-id").endsWith("/" + rid)); }
 
-  async editMode() { await this.goHome(); await longPress(this.t, 250, 1000, 1300); return dump(this.t); }
+  // Something later in the run turned auto-rotate back on (all three laptop tablets, 2026-12-21),
+  // so this runs again before the home screen and after the last reboot.
+  async lockLandscape() { await this.put("system", "accelerometer_rotation", 0); await this.put("system", "user_rotation", 1); }
+
+  async release() {
+    if (!this.androidRelease) this.androidRelease = (await this.sh("getprop ro.build.version.release").catch(() => "")).trim();
+    return this.androidRelease;
+  }
+
+  // One UI 6: y 1000 is the page dots there, so press the empty middle (2026-12-21).
+  async editMode() {
+    await this.goHome();
+    const [x, y] = (await this.release()) === "14" ? [960, 500] : [250, 1000];
+    await longPress(this.t, x, y, 1300); return dump(this.t);
+  }
 
   async tidyPages() {
     let doc = await this.editMode();
@@ -625,7 +644,8 @@ export class Setup {
       const t = attr(n, "text");
       if (!t || t === "Search" || attr(n, "package") !== LAUNCHER) continue;
       const [x1, y1, x2, y2] = bounds(n);
-      if (x2 - x1 >= 150 && x2 - x1 <= 200 && y1 > 80 && y2 < 1000) items.push({ row: Math.floor(y1 / 100), x1, t, n });
+      // cells: One UI 8 ~180 wide, One UI 6 262
+      if (x2 - x1 >= 150 && x2 - x1 <= 280 && y1 > 80 && y2 < 1000) items.push({ row: Math.floor(y1 / 100), x1, t, n });
     }
     return items.sort((a, b) => a.row - b.row || a.x1 - b.x1);
   }
@@ -651,8 +671,8 @@ export class Setup {
       if (t === "Pending…" && menu.has("Uninstall")) {
         await tapMenu(this.t, await dump(this.t), "Uninstall"); await sleep(1500); await tapMenu(this.t, await dump(this.t), "OK"); await sleep(2000);
         this.ui.log("   - cancelled a queued install");
-      } else if (menu.has("Delete")) {
-        await tapMenu(this.t, await dump(this.t), "Delete"); await sleep(1200); await tapMenu(this.t, await dump(this.t), "Delete"); await sleep(1500);
+      } else if (menu.has("Delete") || menu.has("Delete folder")) {      // One UI 6 says "Delete folder"
+        await tapMenu(this.t, await dump(this.t), "Delete", "Delete folder"); await sleep(1200); await tapMenu(this.t, await dump(this.t), "Delete"); await sleep(1500);
         this.ui.log(`   - dissolved the ${t} folder`);
       } else if (menu.has("Remove")) {
         await tapMenu(this.t, await dump(this.t), "Remove"); await sleep(1200);
@@ -666,6 +686,9 @@ export class Setup {
       const [x1, y1, , y2] = bounds(items[slot].n);
       await this.drag(...centre(items[names.indexOf(name)].n), x1 + 10, (y1 + y2) >> 1);
     }
+    // One UI 6: after a reorder drag the launcher can stay frozen mid-drag (the moved icon missing):
+    // restarting it shows the new order.
+    if ((await this.release()) === "14") { await this.run_("am force-stop com.sec.android.app.launcher"); await sleep(3000); }
     // A drag that holds still too long in the app list drops the app on the home screen instead, and
     // the list closes: open it again before reading it.
     const names = this.drawerItems((await this.openAppList()) || await dump(this.t)).map((i) => i.t);
@@ -694,7 +717,15 @@ export class Setup {
   }
 
   async home() {
+    await this.lockLandscape();
     this.ui.log("   clearing the home screen and dock");
+    if ((await this.release()) === "14") {
+      // One UI 6 (OEM firmware): the app list keeps placeholder icons for preloads we removed, with no
+      // Remove option. Clearing the launcher's data rebuilds it from the installed apps (2026-12-21).
+      await this.run_("pm clear com.sec.android.app.launcher"); await sleep(4000);
+      await this.goHome(); await sleep(3000);
+      this.ui.log("   - launcher reset (app list rebuilt from installed apps)");
+    }
     await this.clearAllPages();
     for (const [name, [x, y]] of Object.entries(POSITIONS)) await this.dragFromAppList(name, x, y);
     await this.tidyPages();
@@ -721,6 +752,7 @@ export class Setup {
     await this.put("global", "wifi_scan_always_enabled", 0); await this.run_("svc wifi enable");
     await this.t.reboot();
     await this.reconnect(15000); await sleep(5000);
+    await this.lockLandscape();
     if (this.o.forgetWifi !== false) {
       if (/No networks/.test(await this.sh("cmd wifi list-networks"))) this.ui.ok("no saved Wi-Fi networks after the reboot");
       else {

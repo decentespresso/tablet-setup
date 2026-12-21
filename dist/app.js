@@ -6059,6 +6059,7 @@ var Setup = class {
       for (let i = 0; i < 8; i++) {
         const nodes = await screen(this.t);
         if (await tapText(this.t, nodes, "Download and install")) return true;
+        if (nodes.some((n) => n.text === "Install now")) return true;
         if (nodes.some((n) => /software update is available/i.test(n.text)) && await tapText(this.t, nodes, "Open")) {
           await sleep(3e3);
           continue;
@@ -6216,8 +6217,7 @@ var Setup = class {
     await this.check("global", "taskbar_recent_apps_enabled", 0, "no recent apps in the dock");
     await this.put("secure", "immersive_mode_confirmations", "confirmed");
     await this.check("secure", "immersive_mode_confirmations", "confirmed", "no full-screen notice over Decaid");
-    await this.put("system", "accelerometer_rotation", 0);
-    await this.put("system", "user_rotation", 1);
+    await this.lockLandscape();
     await this.check("system", "user_rotation", 1, "screen locked in landscape");
     await this.put("global", "device_name", DEVICE_NAME);
     await this.put("system", "device_name", DEVICE_NAME);
@@ -6452,7 +6452,7 @@ var Setup = class {
     }
     const [x1, y1] = centre(node);
     await this.motion("DOWN", x1, y1);
-    await sleep(1400);
+    await sleep(await this.release() === "14" ? 2500 : 1400);
     await this.motion("MOVE", x1 + 40, y1 + 40);
     await sleep(1200);
     for (let i = 1; i <= 10; i++) {
@@ -6469,9 +6469,21 @@ var Setup = class {
   byId(doc, rid) {
     return all(doc).find((n) => attr(n, "resource-id").endsWith("/" + rid));
   }
+  // Something later in the run turned auto-rotate back on (all three laptop tablets, 2026-12-21),
+  // so this runs again before the home screen and after the last reboot.
+  async lockLandscape() {
+    await this.put("system", "accelerometer_rotation", 0);
+    await this.put("system", "user_rotation", 1);
+  }
+  async release() {
+    if (!this.androidRelease) this.androidRelease = (await this.sh("getprop ro.build.version.release").catch(() => "")).trim();
+    return this.androidRelease;
+  }
+  // One UI 6: y 1000 is the page dots there, so press the empty middle (2026-12-21).
   async editMode() {
     await this.goHome();
-    await longPress(this.t, 250, 1e3, 1300);
+    const [x, y] = await this.release() === "14" ? [960, 500] : [250, 1e3];
+    await longPress(this.t, x, y, 1300);
     return dump(this.t);
   }
   async tidyPages() {
@@ -6524,7 +6536,7 @@ var Setup = class {
       const t = attr(n, "text");
       if (!t || t === "Search" || attr(n, "package") !== LAUNCHER) continue;
       const [x1, y1, x2, y2] = bounds(n);
-      if (x2 - x1 >= 150 && x2 - x1 <= 200 && y1 > 80 && y2 < 1e3) items.push({ row: Math.floor(y1 / 100), x1, t, n });
+      if (x2 - x1 >= 150 && x2 - x1 <= 280 && y1 > 80 && y2 < 1e3) items.push({ row: Math.floor(y1 / 100), x1, t, n });
     }
     return items.sort((a, b) => a.row - b.row || a.x1 - b.x1);
   }
@@ -6561,8 +6573,8 @@ var Setup = class {
         await tapMenu(this.t, await dump(this.t), "OK");
         await sleep(2e3);
         this.ui.log("   - cancelled a queued install");
-      } else if (menu.has("Delete")) {
-        await tapMenu(this.t, await dump(this.t), "Delete");
+      } else if (menu.has("Delete") || menu.has("Delete folder")) {
+        await tapMenu(this.t, await dump(this.t), "Delete", "Delete folder");
         await sleep(1200);
         await tapMenu(this.t, await dump(this.t), "Delete");
         await sleep(1500);
@@ -6583,6 +6595,10 @@ var Setup = class {
       if (!names2.includes(name) || names2.indexOf(name) === slot) continue;
       const [x1, y1, , y2] = bounds(items[slot].n);
       await this.drag(...centre(items[names2.indexOf(name)].n), x1 + 10, y1 + y2 >> 1);
+    }
+    if (await this.release() === "14") {
+      await this.run_("am force-stop com.sec.android.app.launcher");
+      await sleep(3e3);
     }
     const names = this.drawerItems(await this.openAppList() || await dump(this.t)).map((i) => i.t);
     this.ui.log(`   app list: ${names.join(", ")}`);
@@ -6616,7 +6632,15 @@ var Setup = class {
     }
   }
   async home() {
+    await this.lockLandscape();
     this.ui.log("   clearing the home screen and dock");
+    if (await this.release() === "14") {
+      await this.run_("pm clear com.sec.android.app.launcher");
+      await sleep(4e3);
+      await this.goHome();
+      await sleep(3e3);
+      this.ui.log("   - launcher reset (app list rebuilt from installed apps)");
+    }
     await this.clearAllPages();
     for (const [name, [x, y]] of Object.entries(POSITIONS)) await this.dragFromAppList(name, x, y);
     await this.tidyPages();
@@ -6644,6 +6668,7 @@ var Setup = class {
     await this.t.reboot();
     await this.reconnect(15e3);
     await sleep(5e3);
+    await this.lockLandscape();
     if (this.o.forgetWifi !== false) {
       if (/No networks/.test(await this.sh("cmd wifi list-networks"))) this.ui.ok("no saved Wi-Fi networks after the reboot");
       else {
