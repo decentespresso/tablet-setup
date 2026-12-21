@@ -153,7 +153,7 @@ const wifiTitle = () => {
 $("wifi").open = !$("ssid").value.trim() || !$("pass").value;
 wifiTitle(); $("ssid").addEventListener("input", wifiTitle);
 $("showpass").onchange = () => { $("pass").type = $("showpass").checked ? "text" : "password"; };
-for (const id of ["osupdate", "forget"]) { const v = localStorage.getItem("opt-" + id); if (v !== null) $(id).checked = v === "1"; $(id).onchange = () => localStorage.setItem("opt-" + id, $(id).checked ? "1" : "0"); }
+for (const id of ["osupdate", "forget", "videos"]) { const v = localStorage.getItem("opt-" + id); if (v !== null) $(id).checked = v === "1"; $(id).onchange = () => localStorage.setItem("opt-" + id, $(id).checked ? "1" : "0"); }
 
 const SETUP_STEPS = new Setup(null, ui, {}).steps.map(([k, t]) => [k, t]);
 if (dev) {
@@ -325,7 +325,7 @@ async function setUp(d, card, from) {
     await pad.release(); pad = null;
 
     const setup = new Setup(tablet, ui, {
-      decaid, helpApk, wifi: await wifiDetails(), skipOs: !$("osupdate").checked, forgetWifi: $("forget").checked,
+      decaid, helpApk, wifi: await wifiDetails(), skipOs: !$("osupdate").checked, forgetWifi: $("forget").checked, videos: $("videos").checked,
     });
     try { await setup.run(setupFrom); } finally { openTablet = setup.t; }
     ui.say("Done");
