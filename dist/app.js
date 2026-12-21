@@ -5285,9 +5285,9 @@ var BUILD_NUMBER = [989, 675];
 var STAY_AWAKE = [1786, 668];
 var DEV_SCROLL = 14;
 var USB_DEBUG_ROW = [1004, 800];
-function steps(p, ui2) {
+function steps(p, ui) {
   const wait = async (s, why) => {
-    if (why) ui2.log(`  waiting ${s}s ${why}`);
+    if (why) ui.log(`  waiting ${s}s ${why}`);
     await sleep(s * 1e3);
   };
   const wakeUp = async () => {
@@ -5303,12 +5303,12 @@ function steps(p, ui2) {
       const [n, c] = t.split("*");
       return Array(Number(c || 1)).fill(n);
     }));
-    if (held > SLOW) ui2.log(`   ! a key took ${Math.round(held)} ms to let go: the tablet may have repeated it`);
+    if (held > SLOW) ui.log(`   ! a key took ${Math.round(held)} ms to let go: the tablet may have repeated it`);
     return held;
   };
   return [
     ["welcome", "First page: language English (United States), then Start", async () => {
-      ui2.log("   waiting until the tablet has taken keys quickly for a minute");
+      ui.log("   waiting until the tablet has taken keys quickly for a minute");
       await p.responsive({ need: 60, gap: 1e3, maxMs: 30 * 6e4 });
       await p.click([960, 120]);
       await wait(1);
@@ -5317,7 +5317,7 @@ function steps(p, ui2) {
       for (let i = 0; i < 5; i++) {
         await k("up*40");
         if (await k("down*23") <= SLOW) break;
-        ui2.log("   walking the language list again");
+        ui.log("   walking the language list again");
       }
       await k("enter");
       await wait(1);
@@ -5376,11 +5376,11 @@ function steps(p, ui2) {
       p.quiet(18e4);
       await k("tab tab enter");
       await wait(20, "for the tablet to drop off USB and come back");
-      ui2.log("   waiting until the tablet has stayed on USB for 30s");
-      if (!await p.waitForQuietUsb()) ui2.log("   (the tablet keeps leaving USB: carrying on)");
-      await p.reconnect({ onReplug: ui2.replug });
+      ui.log("   waiting until the tablet has stayed on USB for 30s");
+      if (!await p.waitForQuietUsb()) ui.log("   (the tablet keeps leaving USB: carrying on)");
+      await p.reconnect({ onReplug: ui.replug });
       p.quiet(0);
-      ui2.replugDone();
+      ui.replugDone();
     }],
     ["settings", "Settings: About tablet > Software information > Build number x8", async () => {
       await wakeUp();
@@ -5417,15 +5417,15 @@ function steps(p, ui2) {
       const t = Date.now();
       await k("tab tab enter");
       await wait(5);
-      ui2.log("   waiting until the tablet has stayed on USB for 30s");
+      ui.log("   waiting until the tablet has stayed on USB for 30s");
       await p.waitForQuietUsb(3e4, 12e4);
-      if (p.changedSince(t)) await p.reconnect({ onReplug: ui2.replug });
+      if (p.changedSince(t)) await p.reconnect({ onReplug: ui.replug });
       p.quiet(0);
-      ui2.replugDone();
+      ui.replugDone();
     }]
   ];
 }
-async function connectAndAllow(p, serial, ui2, { quick = false, redo = null } = {}) {
+async function connectAndAllow(p, serial, ui, { quick = false, redo = null } = {}) {
   let tablet = null, err = null;
   await p.do(() => p.wake());
   await sleep(800);
@@ -5437,19 +5437,19 @@ async function connectAndAllow(p, serial, ui2, { quick = false, redo = null } = 
   for (let i = 0; i < 20 && !await adbOn(); i++) await sleep(1500);
   for (const [why, attempt] of redo || []) {
     if (await adbOn()) break;
-    ui2.log(`   USB debugging is still off: ${why}`);
+    ui.log(`   USB debugging is still off: ${why}`);
     await attempt();
     await p.keys("home");
     await sleep(1500);
     for (let i = 0; i < 20 && !await adbOn(); i++) await sleep(1500);
   }
   if (!await adbOn()) {
-    ui2.stuck("USB debugging didn't turn on. On the tablet: Settings \u203A Developer options \u203A USB debugging on. No Developer options? Settings \u203A About tablet \u203A Software information: tap Build number 7 times first. The page carries on by itself.");
-    ui2.allowQuiet(30 * 6e4);
+    ui.stuck("USB debugging didn't turn on. On the tablet: Settings \u203A Developer options \u203A USB debugging on. No Developer options? Settings \u203A About tablet \u203A Software information: tap Build number 7 times first. The page carries on by itself.");
+    ui.allowQuiet(30 * 6e4);
     for (let i = 0; i < 900 && !await adbOn(); i++) await sleep(2e3);
     if (!await adbOn()) throw new Error("USB debugging is still off");
-    ui2.replugDone();
-    ui2.log("   USB debugging is on");
+    ui.replugDone();
+    ui.log("   USB debugging is on");
     await p.keys("home");
     await sleep(1500);
   }
@@ -5458,10 +5458,10 @@ async function connectAndAllow(p, serial, ui2, { quick = false, redo = null } = 
     const n = ++asked;
     await sleep(2500);
     if (tablet || err || n !== asked) return;
-    ui2.log("  allowing USB debugging for this browser");
-    await p.keys("tab", "space", "tab", "tab", "enter").catch((e) => ui2.log("  keys failed: " + e.message));
+    ui.log("  allowing USB debugging for this browser");
+    await p.keys("tab", "space", "tab", "tab", "enter").catch((e) => ui.log("  keys failed: " + e.message));
   };
-  const pending = Tablet.connect(serial, ui2.log, {
+  const pending = Tablet.connect(serial, ui.log, {
     // quick: with USB debugging off the tablet never answers at all; on, it answers or asks "Allow?"
     // within a second or two. So 15 s of silence means off (it was 100 s).
     timeoutMs: quick ? 2e4 : 10 * 6e4,
@@ -5474,14 +5474,14 @@ async function connectAndAllow(p, serial, ui2, { quick = false, redo = null } = 
     onNoAnswer: () => {
       if (quick && !asked) return;
       if (++noAnswers < 2) {
-        ui2.log("   no answer yet: asking again");
+        ui.log("   no answer yet: asking again");
         return;
       }
-      ui2.stuck("On the tablet: tick \u201CAlways allow from this computer\u201D and tap Allow. No such question on the tablet? Unplug it and plug it back in.");
+      ui.stuck("On the tablet: tick \u201CAlways allow from this computer\u201D and tap Allow. No such question on the tablet? Unplug it and plug it back in.");
     }
   }).then((t) => tablet = t, (e) => err = e);
   await pending;
-  ui2.replugDone();
+  ui.replugDone();
   if (err) throw err;
   return tablet;
 }
@@ -5640,13 +5640,13 @@ async function fetchDecaid(base, log) {
   log(`Decaid ready (${(apk.length / 1048576).toFixed(1)} MB, checksum ok)`);
   return apk;
 }
-var VIDEOS = "https://www.youtube.com/embed/videoseries?list=UUCXojfo44Qhwdg3zmOWIJ7A&autoplay=1";
+var VIDEOS = "https://m.youtube.com/watch?list=UUCXojfo44Qhwdg3zmOWIJ7A";
 var Setup = class {
   // t: Tablet; ui: {log, ok, warn, say}; opts: {decaid: bytes, helpApk: bytes, wifi: {ssid, pass},
   // skipOs, forgetWifi}
-  constructor(t, ui2, opts) {
+  constructor(t, ui, opts) {
     this.t = t;
-    this.ui = ui2;
+    this.ui = ui;
     this.o = opts;
   }
   get steps() {
@@ -6464,8 +6464,8 @@ var Setup = class {
     if (this.o.videos) await this.playVideos();
   }
   // The sound tells whoever is nearby that the tablet is ready: Decent's YouTube uploads, one
-  // after another, in Chrome (the YouTube app is removed with the bloatware). Chrome only plays
-  // sound after a tap on the page, so the page taps the player once it has loaded.
+  // after another, in Chrome (the YouTube app is removed with the bloatware). YouTube starts it
+  // muted (Chrome only plays sound after a tap), so the page taps "Tap to unmute".
   async playVideos() {
     if (this.o.forgetWifi) {
       this.ui.log("   (no videos at the end: the Wi-Fi was forgotten)");
@@ -6479,13 +6479,17 @@ var Setup = class {
     await this.run_("cmd media_session volume --stream 3 --set 10");
     await sleep(2e3);
     await this.run_(`am start -a android.intent.action.VIEW -p com.android.chrome -d ${q(VIDEOS)}`);
-    const playing = async () => /state:started/.test(await this.sh("dumpsys audio | grep -i 'AudioPlaybackConfiguration'").catch(() => ""));
-    const size = (await this.sh("wm size").catch(() => "")).match(/(\d+)x(\d+)\s*$/m);
-    const [w, h] = size ? [+size[1], +size[2]] : [1200, 1920];
-    for (let i = 0; i < 6 && !await playing(); i++) {
-      await sleep(5e3);
-      if (await playing()) break;
-      await this.run_(`input tap ${Math.round(Math.max(w, h) / 2)} ${Math.round(Math.min(w, h) / 2)}`);
+    const playing = async () => (await this.sh("dumpsys audio").catch(() => "")).split("\n").some((l) => /AudioPlaybackConfiguration/.test(l) && /state:started/.test(l) && /USAGE_MEDIA\b/.test(l));
+    for (let i = 0; i < 8 && !await playing(); i++) {
+      await sleep(4e3);
+      const nodes = await screen(this.t).catch(() => []);
+      const unmute = nodes.find((n) => /tap to unmute/i.test(n.text || n.desc));
+      const player = nodes.find((n) => n.desc === "YouTube Video Player");
+      if (unmute) {
+        await tap(this.t, unmute.x, unmute.y);
+        this.ui.log("   YouTube: unmuted");
+      } else if (player && i >= 2) await tap(this.t, player.x, player.y);
+      await sleep(2e3);
     }
     await playing() ? this.ui.ok("playing Decent's YouTube videos (the sound says it's finished)") : this.ui.warn("the YouTube videos didn't start playing");
   }
@@ -6614,7 +6618,7 @@ function makeCard(serial, name) {
   el.className = "tablet";
   el.dataset.serial = serial;
   el.innerHTML = `<header><b>${esc(name)}</b> <span class="serial">${esc(serial)}</span>
-    <button class="secondary close" hidden>Close</button></header>
+    <button class="secondary stop">Stop</button><button class="secondary close" hidden>Close</button></header>
     <div class="banner" hidden></div><div class="choice" hidden></div><div class="status"></div><pre class="log"></pre>`;
   $("tablets").prepend(el);
   const q2 = (c) => el.querySelector("." + c);
@@ -6630,9 +6634,20 @@ function makeCard(serial, name) {
   };
   card.finished = () => {
     q2("close").hidden = false;
+    q2("stop").hidden = true;
   };
-  const ui2 = card.ui = {
+  card.stopped = false;
+  card.onStop = null;
+  q2("stop").onclick = () => {
+    if (card.stopped) return;
+    card.stopped = true;
+    q2("stop").disabled = true;
+    card.banner(null);
+    card.onStop?.();
+  };
+  const ui = card.ui = {
     log(msg) {
+      if (card.stopped) throw new Error("stopped");
       card.lastLog = Date.now();
       if (card.watchdogShown) {
         card.watchdogShown = false;
@@ -6645,26 +6660,26 @@ function makeCard(serial, name) {
       console.log(`[${serial}] ${msg}`);
     },
     say(title) {
-      ui2.log(`== ${title}`);
+      ui.log(`== ${title}`);
       card.status(title);
     },
     ok(msg) {
-      ui2.log(`   \u2713 ${msg}`);
+      ui.log(`   \u2713 ${msg}`);
     },
     warn(msg) {
-      ui2.log(`   ! ${msg}`);
+      ui.log(`   ! ${msg}`);
       card.warnings.push(msg);
     },
     replug() {
       card.banner("This tablet stopped answering over USB. Unplug its cable and plug it back in: the page carries on by itself.");
-      ui2.log("!! the tablet refuses the USB keyboard: unplug it and plug it back in");
+      ui.log("!! the tablet refuses the USB keyboard: unplug it and plug it back in");
     },
     replugDone() {
       card.banner(null);
     },
     stuck(msg) {
       card.banner(msg);
-      ui2.log("!! " + msg);
+      ui.log("!! " + msg);
     },
     // Remember the Wi-Fi networks the tablet saw, for the Wi-Fi name list next time.
     sawNetworks(names) {
@@ -6682,7 +6697,7 @@ function makeCard(serial, name) {
     box.querySelectorAll("button").forEach((b) => b.onclick = () => {
       box.hidden = true;
       box.innerHTML = "";
-      ui2.log(`   chose: ${b.textContent}`);
+      ui.log(`   chose: ${b.textContent}`);
       resolve(b.dataset.k);
     });
   });
@@ -6704,18 +6719,18 @@ function banner(text) {
   $("banner").textContent = text || "";
 }
 window.__log = () => document.querySelector(".tablet .log")?.textContent || "";
-async function tryAnyway(ui2, reason) {
-  ui2.warn(`${reason[0].toUpperCase() + reason.slice(1)}: trying anyway. If it gets stuck, the page says what to do.`);
+async function tryAnyway(ui, reason) {
+  ui.warn(`${reason[0].toUpperCase() + reason.slice(1)}: trying anyway. If it gets stuck, the page says what to do.`);
 }
 async function waitForReset(pad, serial, card) {
-  const ui2 = card.ui;
+  const ui = card.ui;
   pad.stopKeepAwake();
   const present = async () => (await navigator.usb.getDevices()).some((x) => x.serialNumber === serial);
   for (let i = 0; i < 60 && await present(); i++) await sleep(2e3);
-  ui2.log("   the tablet is erasing itself (a few minutes)");
-  ui2.allowQuiet(15 * 6e4);
+  ui.log("   the tablet is erasing itself (a few minutes)");
+  ui.allowQuiet(15 * 6e4);
   for (let i = 0; i < 300 && !await present(); i++) await sleep(2e3);
-  ui2.log("   back on USB: waiting for the first setup screen (a few minutes)");
+  ui.log("   back on USB: waiting for the first setup screen (a few minutes)");
   const back = Date.now();
   await pad.waitForQuietUsb(6e4, 10 * 6e4);
   while (Date.now() - back < 4 * 6e4) await sleep(5e3);
@@ -6787,10 +6802,10 @@ for (const id of ["osupdate", "forget", "videos"]) {
   if (v !== null) $(id).checked = v === "1";
   $(id).onchange = () => localStorage.setItem("opt-" + id, $(id).checked ? "1" : "0");
 }
-var SETUP_STEPS = new Setup(null, ui, {}).steps.map(([k, t]) => [k, t]);
+var SETUP_STEPS = new Setup(null, {}, {}).steps.map(([k, t]) => [k, t]);
 if (dev) {
   $("fromrow").hidden = false;
-  const names = [...steps(null, ui).map(([k, t]) => [k, t]), ...SETUP_STEPS.map(([k, t]) => ["s:" + k, t])];
+  const names = [...steps(null, {}).map(([k, t]) => [k, t]), ...SETUP_STEPS.map(([k, t]) => ["s:" + k, t])];
   $("from").innerHTML = names.map(([k, t]) => `<option value="${k}">${k}: ${t}</option>`).join("");
 }
 async function wifiDetails() {
@@ -6879,15 +6894,24 @@ function choose(question, options) {
   });
 }
 async function setUp(d, card, from) {
-  const ui2 = card.ui, choose2 = card.choose;
+  const ui = card.ui, choose2 = card.choose;
   let pad = null, openTablet = null;
-  ui2.log(`tablet ${d.serialNumber} (${d.productName || "Samsung"})`);
+  ui.log(`tablet ${d.serialNumber} (${d.productName || "Samsung"})`);
   try {
-    ui2.say("Downloading Decaid and Decent Help");
-    const [decaid, helpApk] = await download(ui2.log);
-    pad = new Pad(ui2.log, { onReplug: ui2.replug, onBack: ui2.replugDone });
+    ui.say("Downloading Decaid and Decent Help");
+    const [decaid, helpApk] = await download(ui.log);
+    pad = new Pad(ui.log, { onReplug: ui.replug, onBack: ui.replugDone });
     pad.serial = d.serialNumber;
     window.__dev.pads[d.serialNumber] = pad;
+    card.onStop = () => {
+      pad?.stopKeepAwake();
+      try {
+        pad?.dev?.close();
+      } catch {
+      }
+      openTablet?.close();
+      card.setup?.t?.close();
+    };
     const startPad = async () => {
       await pad.connect();
       card.banner(null);
@@ -6899,28 +6923,28 @@ async function setUp(d, card, from) {
     };
     let tablet = null, known2 = null, info = null, setupFrom = from?.startsWith("s:") ? from.slice(2) : "prepare";
     if (await findAdbDevice(d.serialNumber)) {
-      ui2.say("USB debugging is on: checking the tablet");
-      tablet = openTablet = await Tablet.connect(d.serialNumber, ui2.log, { timeoutMs: 2e4, firstTryMs: 15e3 }).catch(() => null);
-      if (!tablet) ui2.log("   adb doesn't answer by itself: trying with the USB keyboard");
+      ui.say("USB debugging is on: checking the tablet");
+      tablet = openTablet = await Tablet.connect(d.serialNumber, ui.log, { timeoutMs: 2e4, firstTryMs: 15e3 }).catch(() => null);
+      if (!tablet) ui.log("   adb doesn't answer by itself: trying with the USB keyboard");
     }
     if (!tablet) {
       await startPad();
       info = await mtpInfo(pad.dev).catch(() => null);
       if (await findAdbDevice(d.serialNumber)) {
-        tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui2, { quick: true }).catch((e) => {
-          ui2.log(`   adb doesn't answer (${e.message}): going through the setup screens`);
+        tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true }).catch((e) => {
+          ui.log(`   adb doesn't answer (${e.message}): going through the setup screens`);
           return null;
         });
       }
     }
     if (tablet) {
-      const probe = new Setup(tablet, ui2, {}), s = await probe.state();
-      ui2.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
+      const probe = new Setup(tablet, ui, {}), s = await probe.state();
+      ui.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
       const profile = profileFor(s.model);
       if (!profile) throw new Error(`this is a ${s.model}: no setup is known for it`);
       if (!profile.android.includes(s.android))
-        await tryAnyway(ui2, `${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
-      ui2.ok(`known tablet: ${profile.name}`);
+        await tryAnyway(ui, `${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
+      ui.ok(`known tablet: ${profile.name}`);
       known2 = profile;
       if (s.setUp && from === "welcome") {
         const c = await choose2("This tablet has already been set up.", [["erase", "Erase it and set it up again"], ["reapply", "Set it up again without erasing"], ["cancel", "Cancel"]]);
@@ -6928,7 +6952,7 @@ async function setUp(d, card, from) {
         if (c === "erase") {
           const why = probe.resetBlocker(s);
           if (why) throw new Error("can't erase it from here: " + why);
-          ui2.say("Factory reset");
+          ui.say("Factory reset");
           await probe.factoryReset();
           await tablet.close();
           tablet = null;
@@ -6938,26 +6962,26 @@ async function setUp(d, card, from) {
       }
     }
     if (!tablet) {
-      if (known2) ui2.log("   (model and software already checked over adb before the erase)");
+      if (known2) ui.log("   (model and software already checked over adb before the erase)");
       else {
-        ui2.say("Identifying the tablet");
+        ui.say("Identifying the tablet");
         if (info) {
-          ui2.log(`   ${info.model}, Samsung software ${info.firmware}`);
+          ui.log(`   ${info.model}, Samsung software ${info.firmware}`);
           const v = judgeBeforeWizard(info);
-          if (!v.ok) await tryAnyway(ui2, v.reason);
-          if (v.ok) ui2.ok(`known tablet and software: ${v.profile.name}`);
+          if (!v.ok) await tryAnyway(ui, v.reason);
+          if (v.ok) ui.ok(`known tablet and software: ${v.profile.name}`);
         } else {
-          ui2.log(`   couldn't read the model over USB (${mtpInfo.lastError || "no answer"}): carrying on, it's checked over adb after the setup screens`);
+          ui.log(`   couldn't read the model over USB (${mtpInfo.lastError || "no answer"}): carrying on, it's checked over adb after the setup screens`);
         }
       }
-      const clicks = steps(pad, ui2);
+      const clicks = steps(pad, ui);
       let ci = clicks.findIndex(([k]) => k === from);
       if (ci < 0) ci = 0;
       for (const [, title, fn] of clicks.slice(ci)) {
-        ui2.say(title);
+        ui.say(title);
         await fn();
       }
-      ui2.say("Connecting adb");
+      ui.say("Connecting adb");
       const step = (key) => clicks.find(([k]) => k === key)[2];
       const redo = [
         ["turning it on again in Developer options", async () => {
@@ -6970,19 +6994,19 @@ async function setUp(d, card, from) {
           await step("usb_debugging")();
         }]
       ];
-      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui2, { redo });
+      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { redo });
       if (!known2 && !info) {
-        const s = await new Setup(tablet, ui2, {}).state(), profile = profileFor(s.model);
-        ui2.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
+        const s = await new Setup(tablet, ui, {}).state(), profile = profileFor(s.model);
+        ui.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);
         if (!profile) throw new Error(`this is a ${s.model}: no setup is known for it`);
-        if (!profile.android.includes(s.android)) ui2.warn(`${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
-        else ui2.ok(`known tablet: ${profile.name}`);
+        if (!profile.android.includes(s.android)) ui.warn(`${s.model} on Android ${s.android}: this setup was tested on Android ${profile.android.join(", ")} only`);
+        else ui.ok(`known tablet: ${profile.name}`);
       }
     }
-    ui2.ok("adb works: USB debugging is on and this browser is allowed");
+    ui.ok("adb works: USB debugging is on and this browser is allowed");
     await pad.release();
     pad = null;
-    const setup = new Setup(tablet, ui2, {
+    const setup = new Setup(tablet, ui, {
       decaid,
       helpApk,
       wifi: await wifiDetails(),
@@ -6990,20 +7014,23 @@ async function setUp(d, card, from) {
       forgetWifi: $("forget").checked,
       videos: $("videos").checked
     });
+    card.setup = setup;
     try {
       await setup.run(setupFrom);
     } finally {
       openTablet = setup.t;
     }
-    ui2.say("Done");
+    ui.say("Done");
     const warnings = card.warnings;
     card.status(warnings.length ? `Done, with ${warnings.length} thing(s) to check (marked ! below)` : "Done: unplug the tablet", "done");
     card.banner(null);
-    ui2.log("   Still to do by hand: pair the tablet with the Bengle in Decaid, then Decaid > Settings > Reset onboarding.");
-    for (const w of warnings) ui2.log(`   - ${w}`);
+    ui.log("   Still to do by hand: pair the tablet with the Bengle in Decaid, then Decaid > Settings > Reset onboarding.");
+    for (const w of warnings) ui.log(`   - ${w}`);
   } catch (e) {
-    ui2.log("! stopped: " + (e.message || e));
-    card.status("Stopped: " + (e.message || e));
+    const why = card.stopped ? "you stopped it" : e.message || String(e);
+    card.stopped = false;
+    ui.log("! stopped: " + why);
+    card.status("Stopped: " + why);
     console.error(e);
   } finally {
     if (pad) await pad.release();

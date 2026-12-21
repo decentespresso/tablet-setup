@@ -31,7 +31,7 @@ function makeCard(serial, name) {
   const el = document.createElement("section");
   el.className = "tablet"; el.dataset.serial = serial;
   el.innerHTML = `<header><b>${esc(name)}</b> <span class="serial">${esc(serial)}</span>
-    <button class="secondary close" hidden>Close</button></header>
+    <button class="secondary stop">Stop</button><button class="secondary close" hidden>Close</button></header>
     <div class="banner" hidden></div><div class="choice" hidden></div><div class="status"></div><pre class="log"></pre>`;
   $("tablets").prepend(el);
   const q = (c) => el.querySelector("." + c);
@@ -39,9 +39,14 @@ function makeCard(serial, name) {
   const card = { el, serial, warnings: [], lastLog: Date.now(), quietUntil: 0, watchdogShown: false };
   card.banner = (text) => { q("banner").hidden = !text; q("banner").textContent = text || ""; };
   card.status = (text, cls = "") => { q("status").textContent = text; q("status").className = "status " + cls; };
-  card.finished = () => { q("close").hidden = false; };
+  card.finished = () => { q("close").hidden = false; q("stop").hidden = true; };
+  // Stop this tablet's run only: from then on its every step fails at once (its log calls throw),
+  // and its USB connections are closed, which ends any request it's waiting on.
+  card.stopped = false; card.onStop = null;
+  q("stop").onclick = () => { if (card.stopped) return; card.stopped = true; q("stop").disabled = true; card.banner(null); card.onStop?.(); };
   const ui = card.ui = {
     log(msg) {
+      if (card.stopped) throw new Error("stopped");
       card.lastLog = Date.now();
       if (card.watchdogShown) { card.watchdogShown = false; card.banner(null); }
       const t = new Date().toTimeString().slice(0, 8), log = q("log");
@@ -155,11 +160,11 @@ wifiTitle(); $("ssid").addEventListener("input", wifiTitle);
 $("showpass").onchange = () => { $("pass").type = $("showpass").checked ? "text" : "password"; };
 for (const id of ["osupdate", "forget", "videos"]) { const v = localStorage.getItem("opt-" + id); if (v !== null) $(id).checked = v === "1"; $(id).onchange = () => localStorage.setItem("opt-" + id, $(id).checked ? "1" : "0"); }
 
-const SETUP_STEPS = new Setup(null, ui, {}).steps.map(([k, t]) => [k, t]);
+const SETUP_STEPS = new Setup(null, {}, {}).steps.map(([k, t]) => [k, t]);
 if (dev) {
   $("fromrow").hidden = false;
   // setup steps get an "s:" prefix: two names (settings, wifi) are both a setup screen and an adb step
-  const names = [...clickSteps(null, ui).map(([k, t]) => [k, t]), ...SETUP_STEPS.map(([k, t]) => ["s:" + k, t])];
+  const names = [...clickSteps(null, {}).map(([k, t]) => [k, t]), ...SETUP_STEPS.map(([k, t]) => ["s:" + k, t])];
   $("from").innerHTML = names.map(([k, t]) => `<option value="${k}">${k}: ${t}</option>`).join("");
 }
 
@@ -240,6 +245,7 @@ async function setUp(d, card, from) {
     pad = new Pad(ui.log, { onReplug: ui.replug, onBack: ui.replugDone });
     pad.serial = d.serialNumber;
     window.__dev.pads[d.serialNumber] = pad;      // for debugging from the console
+    card.onStop = () => { pad?.stopKeepAwake(); try { pad?.dev?.close(); } catch {} openTablet?.close(); card.setup?.t?.close(); };
     const startPad = async () => {
       await pad.connect(); card.banner(null);
       pad.startKeepAwake();
@@ -327,6 +333,7 @@ async function setUp(d, card, from) {
     const setup = new Setup(tablet, ui, {
       decaid, helpApk, wifi: await wifiDetails(), skipOs: !$("osupdate").checked, forgetWifi: $("forget").checked, videos: $("videos").checked,
     });
+    card.setup = setup;
     try { await setup.run(setupFrom); } finally { openTablet = setup.t; }
     ui.say("Done");
     const warnings = card.warnings;
@@ -334,7 +341,8 @@ async function setUp(d, card, from) {
     card.banner(null); ui.log("   Still to do by hand: pair the tablet with the Bengle in Decaid, then Decaid > Settings > Reset onboarding.");
     for (const w of warnings) ui.log(`   - ${w}`);
   } catch (e) {
-    ui.log("! stopped: " + (e.message || e)); card.status("Stopped: " + (e.message || e));
+    const why = card.stopped ? "you stopped it" : (e.message || String(e));
+    card.stopped = false; ui.log("! stopped: " + why); card.status("Stopped: " + why);
     console.error(e);
   } finally {
     if (pad) await pad.release();

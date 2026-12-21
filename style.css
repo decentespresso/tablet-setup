@@ -24,6 +24,8 @@ main:has(.tablet + .tablet) { max-width: 1400px; }
 .tablet { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: .8rem; min-width: 0; }
 .tablet header { display: flex; align-items: center; gap: .5rem; }
 .tablet .serial { color: #777; font-size: 13px; }
-.tablet .close { margin-left: auto; padding: .2rem .6rem; }
+.tablet .stop { margin-left: auto; }
+.tablet .stop, .tablet .close { padding: .2rem .6rem; }
+.tablet .close { margin-left: auto; }
 .tablet .banner { font-size: 1.1rem; }
 .tablet .log { max-height: 45vh; min-height: 8rem; }
