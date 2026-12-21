@@ -68,6 +68,9 @@ export async function fetchDecaid(base, log) {
   return apk;
 }
 
+// Every upload on youtube.com/@decentespresso, newest first (UU + the channel id after UC).
+export const VIDEOS = "https://www.youtube.com/embed/videoseries?list=UUCXojfo44Qhwdg3zmOWIJ7A&autoplay=1";
+
 export class Setup {
   // t: Tablet; ui: {log, ok, warn, say}; opts: {decaid: bytes, helpApk: bytes, wifi: {ssid, pass},
   // skipOs, forgetWifi}
@@ -694,5 +697,27 @@ export class Setup {
       : this.ui.warn(`the tablet's language is ${locale || "unknown"}, not English (United States): Settings > General management > Language, add English (United States) and drag it to the top`);
     const pkg = this.decaidPkg || "net.tadel.reaprime";
     /Events injected/.test(await this.sh(`monkey -p ${pkg} -c android.intent.category.LAUNCHER 1 2>&1`).catch(() => "")) ? this.ui.ok("Decaid launched: check it opens") : this.ui.warn("Decaid didn't launch");
+    if (this.o.videos) await this.playVideos();
+  }
+
+  // The sound tells whoever is nearby that the tablet is ready: Decent's YouTube uploads, one
+  // after another, in Chrome (the YouTube app is removed with the bloatware). Chrome only plays
+  // sound after a tap on the page, so the page taps the player once it has loaded.
+  async playVideos() {
+    if (this.o.forgetWifi) { this.ui.log("   (no videos at the end: the Wi-Fi was forgotten)"); return; }
+    for (let i = 0; i < 30 && !(await this.wifiUp()); i++) await sleep(2000);
+    if (!(await this.wifiUp())) { this.ui.warn("no Wi-Fi after the reboot: no videos at the end"); return; }
+    await this.run_("cmd media_session volume --stream 3 --set 10");
+    await sleep(2000);
+    await this.run_(`am start -a android.intent.action.VIEW -p com.android.chrome -d ${q(VIDEOS)}`);
+    const playing = async () => /state:started/.test(await this.sh("dumpsys audio | grep -i 'AudioPlaybackConfiguration'").catch(() => ""));
+    const size = (await this.sh("wm size").catch(() => "")).match(/(\d+)x(\d+)\s*$/m);
+    const [w, h] = size ? [+size[1], +size[2]] : [1200, 1920];
+    for (let i = 0; i < 6 && !(await playing()); i++) {
+      await sleep(5000);
+      if (await playing()) break;
+      await this.run_(`input tap ${Math.round(Math.max(w, h) / 2)} ${Math.round(Math.min(w, h) / 2)}`);
+    }
+    (await playing()) ? this.ui.ok("playing Decent's YouTube videos (the sound says it's finished)") : this.ui.warn("the YouTube videos didn't start playing");
   }
 }
