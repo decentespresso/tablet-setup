@@ -6058,6 +6058,10 @@ var Setup = class {
       this.ui.warn("no Wi-Fi: OS update skipped");
       return;
     }
+    if ((await this.sh("pm list packages -d").catch(() => "")).includes("package:com.wssyncmldm")) {
+      this.ui.ok(`OS updates frozen by an earlier setup: staying on ${(await this.sh("getprop ro.build.display.id")).trim()}`);
+      return;
+    }
     const OPEN = "com.android.settings/.Settings$SoftwareUpdateSettingLaunchActivity";
     const build = async () => (await this.sh("getprop ro.build.display.id")).trim();
     const openPage = async () => {
@@ -6077,6 +6081,7 @@ var Setup = class {
       }
       return false;
     };
+    this.noChange = 0;
     const start = Date.now();
     let installs = 0, last = "", lastCheck = Date.now(), checks = 0;
     this.ui.log(`   build ${await build()}`);
@@ -6095,6 +6100,21 @@ var Setup = class {
         return;
       }
       if (await tapText(this.t, nodes, "Install now")) {
+        await sleep(3e3);
+        if (await tapText(this.t, await screen(this.t), "OK")) {
+          const level = async () => +(((await this.sh("dumpsys battery").catch(() => "")).match(/level: (\d+)/) || [])[1] || 0);
+          this.ui.log(`   battery ${await level()}%: Samsung needs 20% to install; charging to 25% first`);
+          await this.run_("settings put system screen_brightness 10");
+          const t0 = Date.now();
+          while (await level() < 25 && Date.now() - t0 < 60 * 6e4) await sleep(6e4);
+          await this.run_("settings put system screen_brightness 255");
+          this.ui.log(`   battery ${await level()}%`);
+          if (!await openPage()) {
+            this.ui.warn("couldn't reopen Software update after charging");
+            return;
+          }
+          continue;
+        }
         const before = await build();
         installs++;
         this.ui.log(`   installing update ${installs}: the tablet restarts, this takes several minutes`);
@@ -6102,7 +6122,12 @@ var Setup = class {
         await this.reconnect(6e4);
         await sleep(2e4);
         await this.run_("svc power stayon usb");
-        this.ui.log(`   rebooted: ${before} -> ${await build()}`);
+        const after = await build();
+        this.ui.log(`   rebooted: ${before} -> ${after}`);
+        if (after === before && ++this.noChange >= 2) {
+          this.ui.warn(`the update didn't install twice (still ${after}): Settings > Software update, by hand`);
+          return;
+        }
         checks = 0;
         if (!await openPage()) {
           this.ui.warn("couldn't reopen Software update after the reboot");
@@ -6616,10 +6641,8 @@ var Setup = class {
       const [x1, y1, , y2] = bounds(items[slot].n);
       await this.drag(...centre(items[names2.indexOf(name)].n), x1 + 10, y1 + y2 >> 1);
     }
-    if (await this.release() === "14") {
-      await this.run_("am force-stop com.sec.android.app.launcher");
-      await sleep(3e3);
-    }
+    await this.run_("am force-stop com.sec.android.app.launcher");
+    await sleep(3e3);
     const names = this.drawerItems(await this.openAppList() || await dump(this.t)).map((i) => i.t);
     this.ui.log(`   app list: ${names.join(", ")}`);
     return names[0] === "Decaid" && names[1] === "Decent Help" && !names.includes("Pending\u2026");
@@ -6654,13 +6677,11 @@ var Setup = class {
   async home() {
     await this.lockLandscape();
     this.ui.log("   clearing the home screen and dock");
-    if (await this.release() === "14") {
-      await this.run_("pm clear com.sec.android.app.launcher");
-      await sleep(4e3);
-      await this.goHome();
-      await sleep(3e3);
-      this.ui.log("   - launcher reset (app list rebuilt from installed apps)");
-    }
+    await this.run_("pm clear com.sec.android.app.launcher");
+    await sleep(4e3);
+    await this.goHome();
+    await sleep(3e3);
+    this.ui.log("   - launcher reset (app list rebuilt from installed apps)");
     await this.clearAllPages();
     for (const [name, [x, y]] of Object.entries(POSITIONS)) await this.dragFromAppList(name, x, y);
     await this.tidyPages();
@@ -6745,9 +6766,10 @@ var PROFILES = [
     models: ["SM-X210", "SM-X216"],
     screen: "1920x1200",
     // X210XXSEEZK3 (One UI 8, Android 16, retail), measured 2026-12-17;
-    // X210XXS6CYB2 (One UI 6, Android 14, the OEM tablets), measured 2026-12-21
-    wizard: ["E", "C"],
-    android: ["16", "14"]
+    // X210XXS6CYB2 (One UI 6, Android 14, the OEM tablets), measured 2026-12-21;
+    // X210XXU6DYD9 (One UI 7, Android 15: the OEM tablets after the setup's OS update), 2026-12-21
+    wizard: ["E", "D", "C"],
+    android: ["16", "15", "14"]
   }
   // DE1 8" tablet: to be measured with John (different wallpaper).
 ];

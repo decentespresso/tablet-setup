@@ -281,6 +281,9 @@ export class Setup {
   async osUpdateOnly() {
     if (this.o.skipOs) { this.ui.log("   skipped"); return; }
     if (!(await this.wifiUp())) { this.ui.warn("no Wi-Fi: OS update skipped"); return; }
+    if ((await this.sh("pm list packages -d").catch(() => "")).includes("package:com.wssyncmldm")) {
+      this.ui.ok(`OS updates frozen by an earlier setup: staying on ${(await this.sh("getprop ro.build.display.id")).trim()}`); return;
+    }
     const OPEN = "com.android.settings/.Settings$SoftwareUpdateSettingLaunchActivity";
     const build = async () => (await this.sh("getprop ro.build.display.id")).trim();
     const openPage = async () => {
@@ -298,6 +301,7 @@ export class Setup {
       }
       return false;
     };
+    this.noChange = 0;
     const start = Date.now(); let installs = 0, last = "", lastCheck = Date.now(), checks = 0;
     this.ui.log(`   build ${await build()}`);
     if (!(await openPage())) { this.ui.warn("couldn't find 'Download and install' in Settings > Software update"); return; }
@@ -307,12 +311,28 @@ export class Setup {
       const nodes = await screen(this.t); texts = nodes.map((n) => n.text).join(" | ");
       if (/software is up to date/i.test(texts)) { this.ui.ok(`software is up to date (build ${await build()}, ${installs} update(s) installed)`); await this.run_("input keyevent HOME"); return; }
       if (await tapText(this.t, nodes, "Install now")) {
+        await sleep(3000);
+        // below 20% Samsung refuses: "Low battery ... at least 20%" (2026-12-21: the setup took that
+        // for a restart and tapped Install now six times). Charge first, screen dimmed.
+        if (await tapText(this.t, await screen(this.t), "OK")) {
+          const level = async () => +(((await this.sh("dumpsys battery").catch(() => "")).match(/level: (\d+)/) || [])[1] || 0);
+          this.ui.log(`   battery ${await level()}%: Samsung needs 20% to install; charging to 25% first`);
+          await this.run_("settings put system screen_brightness 10");
+          const t0 = Date.now();
+          while ((await level()) < 25 && Date.now() - t0 < 60 * 60000) await sleep(60000);
+          await this.run_("settings put system screen_brightness 255");
+          this.ui.log(`   battery ${await level()}%`);
+          if (!(await openPage())) { this.ui.warn("couldn't reopen Software update after charging"); return; }
+          continue;
+        }
         const before = await build(); installs++;
         this.ui.log(`   installing update ${installs}: the tablet restarts, this takes several minutes`);
         this.ui.allowQuiet?.(30 * 60000);
         await this.reconnect(60000); await sleep(20000);
         await this.run_("svc power stayon usb");
-        this.ui.log(`   rebooted: ${before} -> ${await build()}`);
+        const after = await build();
+        this.ui.log(`   rebooted: ${before} -> ${after}`);
+        if (after === before && ++this.noChange >= 2) { this.ui.warn(`the update didn't install twice (still ${after}): Settings > Software update, by hand`); return; }
         checks = 0;
         if (!(await openPage())) { this.ui.warn("couldn't reopen Software update after the reboot"); return; }
         continue;
@@ -707,7 +727,7 @@ export class Setup {
     }
     // One UI 6: after a reorder drag the launcher can stay frozen mid-drag (the moved icon missing):
     // restarting it shows the new order.
-    if ((await this.release()) === "14") { await this.run_("am force-stop com.sec.android.app.launcher"); await sleep(3000); }
+    await this.run_("am force-stop com.sec.android.app.launcher"); await sleep(3000);
     // A drag that holds still too long in the app list drops the app on the home screen instead, and
     // the list closes: open it again before reading it.
     const names = this.drawerItems((await this.openAppList()) || await dump(this.t)).map((i) => i.t);
@@ -738,13 +758,12 @@ export class Setup {
   async home() {
     await this.lockLandscape();
     this.ui.log("   clearing the home screen and dock");
-    if ((await this.release()) === "14") {
-      // One UI 6 (OEM firmware): the app list keeps placeholder icons for preloads we removed, with no
-      // Remove option. Clearing the launcher's data rebuilds it from the installed apps (2026-12-21).
-      await this.run_("pm clear com.sec.android.app.launcher"); await sleep(4000);
-      await this.goHome(); await sleep(3000);
-      this.ui.log("   - launcher reset (app list rebuilt from installed apps)");
-    }
+    // The app list can keep placeholder icons for preloads we removed, with no Remove option (One UI 6,
+    // and One UI 7 tablets updated from it, 2026-12-21). Clearing the launcher's data rebuilds it from
+    // the installed apps: the same state a factory reset leaves it in.
+    await this.run_("pm clear com.sec.android.app.launcher"); await sleep(4000);
+    await this.goHome(); await sleep(3000);
+    this.ui.log("   - launcher reset (app list rebuilt from installed apps)");
     await this.clearAllPages();
     for (const [name, [x, y]] of Object.entries(POSITIONS)) await this.dragFromAppList(name, x, y);
     await this.tidyPages();
