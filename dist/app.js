@@ -5640,7 +5640,7 @@ async function fetchDecaid(base, log) {
   log(`Decaid ready (${(apk.length / 1048576).toFixed(1)} MB, checksum ok)`);
   return apk;
 }
-var VIDEOS = "https://m.youtube.com/watch?list=UUCXojfo44Qhwdg3zmOWIJ7A";
+var VIDEOS = "https://decentespresso.github.io/tablet-setup/ready.html";
 var Setup = class {
   // t: Tablet; ui: {log, ok, warn, say}; opts: {decaid: bytes, helpApk: bytes, wifi: {ssid, pass},
   // skipOs, forgetWifi}
@@ -6463,9 +6463,11 @@ var Setup = class {
     /Events injected/.test(await this.sh(`monkey -p ${pkg} -c android.intent.category.LAUNCHER 1 2>&1`).catch(() => "")) ? this.ui.ok("Decaid launched: check it opens") : this.ui.warn("Decaid didn't launch");
     if (this.o.videos) await this.playVideos();
   }
-  // The sound tells whoever is nearby that the tablet is ready: Decent's YouTube uploads, one
-  // after another, in Chrome (the YouTube app is removed with the bloatware). The page taps the
-  // newest video in the list, which plays it with sound.
+  // The sound tells whoever is nearby that the tablet is ready: ready.html (next to this page) plays
+  // Decent's videos from decentespresso.com, one after another. Chrome only plays sound after a tap,
+  // so the video starts muted and the page taps the screen. (Not YouTube: the YouTube app is removed
+  // with the bloatware, and in Chrome its playlist link alone shows "YouTube is not currently
+  // available on this device", 2026-12-21.)
   async playVideos() {
     if (this.o.forgetWifi) {
       this.ui.log("   (no videos at the end: the Wi-Fi was forgotten)");
@@ -6479,28 +6481,15 @@ var Setup = class {
     await this.run_("cmd media_session volume --stream 3 --set 10");
     await sleep(2e3);
     await this.run_(`am start -a android.intent.action.VIEW -p com.android.chrome -d ${q(VIDEOS)}`);
-    const stream = async () => (await this.sh("dumpsys audio").catch(() => "")).split("\n").some((l) => /AudioPlaybackConfiguration/.test(l) && /state:started/.test(l) && /USAGE_MEDIA\b/.test(l));
-    const VIDEO = / by Decent Espresso .* views/;
-    let nodes = [];
-    for (let i = 0; i < 10 && !nodes.some((n) => VIDEO.test(n.desc || n.text)); i++) {
-      await sleep(3e3);
-      nodes = await screen(this.t).catch(() => []);
-    }
-    const first = nodes.find((n) => VIDEO.test(n.desc || n.text));
-    if (first) {
-      await tap(this.t, first.x, first.y);
-      this.ui.log(`   YouTube: ${(first.desc || first.text).split(" by Decent Espresso")[0]}`);
-    }
-    const playing = async () => await stream() && !(await screen(this.t).catch(() => [])).some((n) => /not currently available/.test(n.desc || n.text));
+    const playing = async () => (await this.sh("dumpsys audio").catch(() => "")).split("\n").some((l) => /AudioPlaybackConfiguration/.test(l) && /state:started/.test(l) && /USAGE_MEDIA\b/.test(l));
+    const size = (await this.sh("wm size").catch(() => "")).match(/(\d+)x(\d+)\s*$/m);
+    const [w, h] = size ? [+size[1], +size[2]] : [1200, 1920];
     for (let i = 0; i < 6 && !await playing(); i++) {
-      await sleep(4e3);
-      const unmute = (await screen(this.t).catch(() => [])).find((n) => /tap to unmute/i.test(n.text || n.desc));
-      if (unmute) {
-        await tap(this.t, unmute.x, unmute.y);
-        this.ui.log("   YouTube: unmuted");
-      }
+      await sleep(5e3);
+      if (!await playing()) await tap(this.t, Math.round(Math.max(w, h) / 2), Math.round(Math.min(w, h) / 2));
     }
-    await playing() ? this.ui.ok("playing Decent's YouTube videos (the sound says it's finished)") : this.ui.warn("the YouTube videos didn't start playing");
+    await sleep(3e3);
+    await playing() ? this.ui.ok("playing Decent's videos (the sound says it's finished)") : this.ui.warn("the videos at the end didn't start playing");
   }
 };
 

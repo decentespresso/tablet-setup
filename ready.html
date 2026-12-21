@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tablet ready</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, sans-serif; }
+  video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #tap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff;
+         font-size: 2.2rem; font-weight: 600; background: rgba(0, 0, 0, .35); cursor: pointer; }
+</style>
+</head>
+<body>
+<!-- Shown on a tablet at the end of the Decent tablet setup: Decent's videos, one after another,
+     so the sound tells whoever is nearby that it's ready. The files are the copies on
+     decentespresso.com/v/cn/ (360p, English subtitles burned in), which also play in China.
+     Chrome only plays sound after a tap: the video starts muted and the setup page taps the screen. -->
+<video id="v" autoplay muted playsinline></video>
+<div id="tap">Tablet ready: tap for sound</div>
+<script>
+// Newest first. ?ids=a,b,c plays others.
+const IDS = (new URLSearchParams(location.search).get("ids") || [
+  "JWVE_pOrxC4", "AqL1v7dU8jY", "Rm57uuKjZKM", "TotB0_2cdt0", "-sZ12Fbdpf8", "RLBp56uhyF4",
+  "dQLq7-W-MyI", "VO2OPLQScQ0", "aTJXtC3-hMI", "pFkKUzBcylE", "z_ZXXvS7v7k",
+].join(",")).split(",");
+const BASE = "https://decentespresso.com/v/cn/";
+const v = document.getElementById("v"), tap = document.getElementById("tap");
+let i = 0, fails = 0;
+function play() {
+  const id = IDS[i % IDS.length];
+  v.poster = BASE + id + ".jpg";
+  v.src = BASE + id + "_en.mp4";
+  v.play().catch(() => {});
+}
+function next() { i++; play(); }
+v.addEventListener("ended", () => { fails = 0; next(); });
+v.addEventListener("error", () => { if (++fails < IDS.length) setTimeout(next, 1000); });
+document.addEventListener("click", () => { v.muted = false; v.play().catch(() => {}); tap.hidden = true; });
+play();
+</script>
+</body>
+</html>
