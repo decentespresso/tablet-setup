@@ -7,6 +7,7 @@ import { dump, all, attr, bounds, centre, label, appName, screen, tap, tapText, 
 const DEVICE_NAME = "Decent Tablet";
 const SCREEN_TIMEOUT_MS = 600000;          // 10 min, on battery
 const LAUNCHER = "com.sec.android.app.launcher";
+const DIM = 25;    // screen brightness during the setup (of 255): saves the battery on a computer's USB port
 const KEEP = ["Decaid", "Decent Help"];
 const POSITIONS = { "Decaid": [330, 302], "Decent Help": [330, 882] };   // left of the machine in the wallpaper
 const TILES = ["decentespresso.com", "decentespresso.com/support", "decentespresso.com/help", "decentespresso.com/contact"];
@@ -161,6 +162,7 @@ export class Setup {
     const model = await this.sh("getprop ro.product.model");
     this.ui.log(`Tablet ${this.t.serial}: ${model}, Android ${await this.sh("getprop ro.build.version.release")}, build ${await this.sh("getprop ro.build.display.id")}`);
     await this.waitForCharge();
+    await this.put("system", "screen_brightness_mode", 0); await this.put("system", "screen_brightness", DIM);   // 100% at the end
     if (!model.startsWith("SM-X21")) this.ui.warn(`written for the Galaxy Tab A9+ (SM-X210/X216); this is a ${model}`);
     await this.run_("svc power stayon usb");
     // A tablet set up offline has a stale clock; joining Wi-Fi corrects it, which would make this
@@ -325,7 +327,7 @@ export class Setup {
             // a computer's USB port gives ~0.5 A: a tablet at 18% stayed at 18% for an hour (2026-12-21)
             const t0 = Date.now();
             while ((await level()) < 25 && Date.now() - t0 < 15 * 60000) await sleep(60000);
-            await this.run_("settings put system screen_brightness 255");
+            await this.run_(`settings put system screen_brightness ${DIM}`);
             if ((await level()) < 20) { this.ui.warn(`battery still ${await level()}%: no OS update. Charge the tablet on a wall charger, then run the setup again`); return; }
             this.ui.log(`   battery ${await level()}%`);
             if (!(await openPage())) { this.ui.warn("couldn't reopen Software update after charging"); return; }
@@ -459,8 +461,9 @@ export class Setup {
     await this.put("global", "function_key_config_longpress_intent", '{"intentUri":"intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;component=globalAction/globalAction;end","type":0}');
     await this.put("global", "power_button_long_press", 1);
     await this.check("global", "power_button_long_press", 1, "side button long press opens the power-off menu");
-    await this.put("system", "screen_brightness_mode", 0); await this.put("system", "screen_brightness", 255);
-    await this.check("system", "screen_brightness", 255, "brightness 100%, adaptive brightness off");
+    // dim for the rest of the setup; 100% comes in the last step (at 100% a full run took a tablet on
+    // a laptop's USB port from 57% to 22%, 2026-12-21)
+    await this.put("system", "screen_brightness_mode", 0); await this.put("system", "screen_brightness", DIM);
     await this.run_("cmd media_session volume --stream 3 --set 0"); await this.run_("cmd media_session volume --stream 1 --set 0"); this.ui.ok("media and system volume 0");
     await this.put("global", "taskbar_recent_apps_enabled", 0); await this.check("global", "taskbar_recent_apps_enabled", 0, "no recent apps in the dock");
     // "This app is using the full screen..." over Decaid the first time it hides the buttons
@@ -842,6 +845,8 @@ export class Setup {
 
   // ---- 7. finish ---------------------------------------------------------------------------
   async finish() {
+    await this.put("system", "screen_brightness_mode", 0); await this.put("system", "screen_brightness", 255);
+    await this.check("system", "screen_brightness", 255, "brightness 100%, adaptive brightness off");
     if (this.o.forgetWifi !== false) {
       await this.forgetWifi();
       // Android saves forgotten networks a few seconds later: rebooting at once brought them back.

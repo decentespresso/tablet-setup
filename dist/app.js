@@ -5687,6 +5687,7 @@ async function longPress(t, x, y, ms = 1200) {
 var DEVICE_NAME = "Decent Tablet";
 var SCREEN_TIMEOUT_MS = 6e5;
 var LAUNCHER = "com.sec.android.app.launcher";
+var DIM = 25;
 var KEEP = ["Decaid", "Decent Help"];
 var POSITIONS = { "Decaid": [330, 302], "Decent Help": [330, 882] };
 var TILES = ["decentespresso.com", "decentespresso.com/support", "decentespresso.com/help", "decentespresso.com/contact"];
@@ -5911,6 +5912,8 @@ var Setup = class {
     const model = await this.sh("getprop ro.product.model");
     this.ui.log(`Tablet ${this.t.serial}: ${model}, Android ${await this.sh("getprop ro.build.version.release")}, build ${await this.sh("getprop ro.build.display.id")}`);
     await this.waitForCharge();
+    await this.put("system", "screen_brightness_mode", 0);
+    await this.put("system", "screen_brightness", DIM);
     if (!model.startsWith("SM-X21")) this.ui.warn(`written for the Galaxy Tab A9+ (SM-X210/X216); this is a ${model}`);
     await this.run_("svc power stayon usb");
     await this.put("global", "adb_allowed_connection_time", 0);
@@ -6110,7 +6113,7 @@ var Setup = class {
             await this.run_("settings put system screen_brightness 10");
             const t0 = Date.now();
             while (await level() < 25 && Date.now() - t0 < 15 * 6e4) await sleep(6e4);
-            await this.run_("settings put system screen_brightness 255");
+            await this.run_(`settings put system screen_brightness ${DIM}`);
             if (await level() < 20) {
               this.ui.warn(`battery still ${await level()}%: no OS update. Charge the tablet on a wall charger, then run the setup again`);
               return;
@@ -6280,8 +6283,7 @@ var Setup = class {
     await this.put("global", "power_button_long_press", 1);
     await this.check("global", "power_button_long_press", 1, "side button long press opens the power-off menu");
     await this.put("system", "screen_brightness_mode", 0);
-    await this.put("system", "screen_brightness", 255);
-    await this.check("system", "screen_brightness", 255, "brightness 100%, adaptive brightness off");
+    await this.put("system", "screen_brightness", DIM);
     await this.run_("cmd media_session volume --stream 3 --set 0");
     await this.run_("cmd media_session volume --stream 1 --set 0");
     this.ui.ok("media and system volume 0");
@@ -6772,6 +6774,9 @@ var Setup = class {
   }
   // ---- 7. finish ---------------------------------------------------------------------------
   async finish() {
+    await this.put("system", "screen_brightness_mode", 0);
+    await this.put("system", "screen_brightness", 255);
+    await this.check("system", "screen_brightness", 255, "brightness 100%, adaptive brightness off");
     if (this.o.forgetWifi !== false) {
       await this.forgetWifi();
       await sleep(15e3);
