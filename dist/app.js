@@ -6027,7 +6027,7 @@ var Setup = class {
     if (await done()) return;
     this.ui.log("   the update left Samsung's intro screens open: clicking through them");
     const WORDS = ["Start", "Next", "Continue", "Agree", "Accept", "Skip", "Done", "Finish", "OK", "Got it", "Later", "Not now", "No thanks", "Home", "More"];
-    const INTRO = /SecSetupWizard|com\.osp\.app\.signin|setupwizard/i;
+    const INTRO = /SecSetupWizard|com\.osp\.app\.signin|setupwizard|com\.android\.settings|launcher/i;
     const top = async () => ((await this.sh("dumpsys activity activities 2>/dev/null | grep -m1 topResumedActivity").catch(() => "")).match(/u0 ([\w.]+)\//) || [])[1] || "";
     await this.run_("am force-stop com.android.settings");
     await sleep(1500);

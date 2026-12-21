@@ -262,7 +262,9 @@ export class Setup {
     const WORDS = ["Start", "Next", "Continue", "Agree", "Accept", "Skip", "Done", "Finish", "OK", "Got it", "Later", "Not now", "No thanks", "Home", "More"];
     // The update step leaves Software update open on top of the intro, and HOME can't close it
     // while setup is incomplete (One UI 6 to 7, 2026-12-21): close Settings, and use BACK below.
-    const INTRO = /SecSetupWizard|com\.osp\.app\.signin|setupwizard/i;
+    // the intro's own screens: also Settings (One UI 8's "Side button" screen is a Settings activity),
+    // so Settings is closed once before the loop, never inside it
+    const INTRO = /SecSetupWizard|com\.osp\.app\.signin|setupwizard|com\.android\.settings|launcher/i;
     const top = async () => ((await this.sh("dumpsys activity activities 2>/dev/null | grep -m1 topResumedActivity").catch(() => "")).match(/u0 ([\w.]+)\//) || [])[1] || "";
     await this.run_("am force-stop com.android.settings"); await sleep(1500);
     await this.run_("input keyevent HOME"); await sleep(3000);
