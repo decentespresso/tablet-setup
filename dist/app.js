@@ -6219,6 +6219,7 @@ var Setup = class {
     await this.check("secure", "immersive_mode_confirmations", "confirmed", "no full-screen notice over Decaid");
     await this.lockLandscape();
     await this.check("system", "user_rotation", 1, "screen locked in landscape");
+    await this.freezeUpdates();
     await this.put("global", "device_name", DEVICE_NAME);
     await this.put("system", "device_name", DEVICE_NAME);
     await this.put("secure", "bluetooth_name", DEVICE_NAME);
@@ -6471,6 +6472,16 @@ var Setup = class {
   }
   // Something later in the run turned auto-rotate back on (all three laptop tablets, 2026-12-21),
   // so this runs again before the home screen and after the last reboot.
+  // Frozen on the firmware the OS update step just installed: Samsung's update apps off, so the
+  // tablet never offers, downloads or installs a new One UI (John, 2026-12-21: new versions break
+  // the setup). Reversible: pm enable, or a factory reset.
+  async freezeUpdates() {
+    const apps = ["com.wssyncmldm", "com.sec.android.soagent", "com.samsung.android.app.updatecenter"];
+    for (const a of apps) await this.sh(`pm disable-user --user 0 ${a} 2>&1`).catch(() => "");
+    const off = new Set((await this.sh("pm list packages -d").catch(() => "")).split("\n").map((l) => l.trim().replace(/^package:/, "")));
+    const left = apps.filter((a) => !off.has(a));
+    left.length ? this.ui.warn(`automatic OS updates still on (${left.join(", ")})`) : this.ui.ok(`automatic OS updates off (frozen on ${(await this.sh("getprop ro.build.display.id")).trim()})`);
+  }
   async lockLandscape() {
     await this.put("system", "accelerometer_rotation", 0);
     await this.put("system", "user_rotation", 1);
