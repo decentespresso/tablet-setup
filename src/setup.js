@@ -69,7 +69,8 @@ export async function fetchDecaid(base, log) {
 }
 
 // Every upload on youtube.com/@decentespresso, newest first (UU + the channel id after UC).
-export const VIDEOS = "https://www.youtube.com/embed/videoseries?list=UUCXojfo44Qhwdg3zmOWIJ7A&autoplay=1";
+// (Not YouTube's embed player: opened on its own it refuses with "Error 153", 2026-12-21.)
+export const VIDEOS = "https://m.youtube.com/watch?list=UUCXojfo44Qhwdg3zmOWIJ7A";
 
 export class Setup {
   // t: Tablet; ui: {log, ok, warn, say}; opts: {decaid: bytes, helpApk: bytes, wifi: {ssid, pass},
@@ -701,8 +702,8 @@ export class Setup {
   }
 
   // The sound tells whoever is nearby that the tablet is ready: Decent's YouTube uploads, one
-  // after another, in Chrome (the YouTube app is removed with the bloatware). Chrome only plays
-  // sound after a tap on the page, so the page taps the player once it has loaded.
+  // after another, in Chrome (the YouTube app is removed with the bloatware). YouTube starts it
+  // muted (Chrome only plays sound after a tap), so the page taps "Tap to unmute".
   async playVideos() {
     if (this.o.forgetWifi) { this.ui.log("   (no videos at the end: the Wi-Fi was forgotten)"); return; }
     for (let i = 0; i < 30 && !(await this.wifiUp()); i++) await sleep(2000);
@@ -710,14 +711,20 @@ export class Setup {
     await this.run_("cmd media_session volume --stream 3 --set 10");
     await sleep(2000);
     await this.run_(`am start -a android.intent.action.VIEW -p com.android.chrome -d ${q(VIDEOS)}`);
-    const playing = async () => /state:started/.test(await this.sh("dumpsys audio | grep -i 'AudioPlaybackConfiguration'").catch(() => ""));
-    const size = (await this.sh("wm size").catch(() => "")).match(/(\d+)x(\d+)\s*$/m);
-    const [w, h] = size ? [+size[1], +size[2]] : [1200, 1920];
-    for (let i = 0; i < 6 && !(await playing()); i++) {
-      await sleep(5000);
-      if (await playing()) break;
-      await this.run_(`input tap ${Math.round(Math.max(w, h) / 2)} ${Math.round(Math.min(w, h) / 2)}`);
+    // Chrome's media stream, playing and not muted (a muted video plays without one).
+    const playing = async () => (await this.sh("dumpsys audio").catch(() => "")).split("\n")
+      .some((l) => /AudioPlaybackConfiguration/.test(l) && /state:started/.test(l) && /USAGE_MEDIA\b/.test(l));
+    for (let i = 0; i < 8 && !(await playing()); i++) {
+      await sleep(4000);
+      const nodes = await screen(this.t).catch(() => []);
+      // YouTube starts the video muted, with a "Tap to unmute" button over it.
+      const unmute = nodes.find((n) => /tap to unmute/i.test(n.text || n.desc));
+      const player = nodes.find((n) => n.desc === "YouTube Video Player");
+      if (unmute) { await tap(this.t, unmute.x, unmute.y); this.ui.log("   YouTube: unmuted"); }
+      else if (player && i >= 2) await tap(this.t, player.x, player.y);   // paused: tap to play
+      await sleep(2000);
     }
     (await playing()) ? this.ui.ok("playing Decent's YouTube videos (the sound says it's finished)") : this.ui.warn("the YouTube videos didn't start playing");
   }
+
 }
