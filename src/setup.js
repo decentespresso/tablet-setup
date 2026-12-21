@@ -304,7 +304,7 @@ export class Setup {
       }
       return false;
     };
-    this.noChange = 0;
+    this.noChange = 0; this.rechecked = false;
     const start = Date.now(); let installs = 0, last = "", lastCheck = Date.now(), checks = 0;
     this.ui.log(`   build ${await build()}`);
     if (!(await openPage())) { this.ui.warn("couldn't find 'Download and install' in Settings > Software update"); return; }
@@ -346,7 +346,22 @@ export class Setup {
         if (nodes.some((n) => n.text === "Download and install") && Date.now() - lastCheck > 30000) {
           // Android 16 sometimes just comes back to this page, with no "up to date" message: after
           // 3 checks that found nothing, take it as up to date
-          if (++checks > 3) { this.ui.ok(`no further update offered (build ${await build()}, ${installs} update(s) installed)`); await this.run_("input keyevent HOME"); return; }
+          if (++checks > 3) {
+            // Right after a major update Samsung's server offers nothing more; after a restart it offered
+            // the next one (One UI 7 DYD9 -> DYJ5 -> One UI 8 EYL4, 2026-12-21). So: restart once and
+            // check again before calling it the latest.
+            if (installs > 0 && !this.rechecked) {
+              this.rechecked = true;
+              this.ui.log("   nothing more offered yet: restarting once and checking again");
+              await this.t.reboot(); this.ui.allowQuiet?.(10 * 60000);
+              await this.reconnect(15000); await sleep(20000);
+              await this.run_("svc power stayon usb");
+              checks = 0;
+              if (!(await openPage())) { this.ui.warn("couldn't reopen Software update after the restart"); return; }
+              continue;
+            }
+            this.ui.ok(`no further update offered (build ${await build()}, ${installs} update(s) installed)`); await this.run_("input keyevent HOME"); return;
+          }
           await tapText(this.t, nodes, "Download and install"); lastCheck = Date.now(); this.ui.log("   checking for more updates"); continue;
         }
         for (const l of ["Download", "Resume", "Retry", "OK"]) if (await tapText(this.t, nodes, l)) { this.ui.log(`   tapped ${l}`); break; }

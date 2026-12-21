@@ -6083,6 +6083,7 @@ var Setup = class {
       return false;
     };
     this.noChange = 0;
+    this.rechecked = false;
     const start = Date.now();
     let installs = 0, last = "", lastCheck = Date.now(), checks = 0;
     this.ui.log(`   build ${await build()}`);
@@ -6143,6 +6144,21 @@ var Setup = class {
         }
         if (nodes.some((n) => n.text === "Download and install") && Date.now() - lastCheck > 3e4) {
           if (++checks > 3) {
+            if (installs > 0 && !this.rechecked) {
+              this.rechecked = true;
+              this.ui.log("   nothing more offered yet: restarting once and checking again");
+              await this.t.reboot();
+              this.ui.allowQuiet?.(10 * 6e4);
+              await this.reconnect(15e3);
+              await sleep(2e4);
+              await this.run_("svc power stayon usb");
+              checks = 0;
+              if (!await openPage()) {
+                this.ui.warn("couldn't reopen Software update after the restart");
+                return;
+              }
+              continue;
+            }
             this.ui.ok(`no further update offered (build ${await build()}, ${installs} update(s) installed)`);
             await this.run_("input keyevent HOME");
             return;
