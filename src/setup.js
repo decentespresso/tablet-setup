@@ -160,6 +160,8 @@ export class Setup {
   async prepare() {
     const model = await this.sh("getprop ro.product.model");
     this.ui.log(`Tablet ${this.t.serial}: ${model}, Android ${await this.sh("getprop ro.build.version.release")}, build ${await this.sh("getprop ro.build.display.id")}`);
+    const bat = +(((await this.sh("dumpsys battery").catch(() => "")).match(/ level: (\d+)/) || [])[1] || -1);
+    if (bat >= 0) bat < 30 ? this.ui.warn(`battery ${bat}%: a computer's USB port barely charges it, and Samsung won't install an update below 20%. Charge it on a wall charger first`) : this.ui.log(`   battery ${bat}%`);
     if (!model.startsWith("SM-X21")) this.ui.warn(`written for the Galaxy Tab A9+ (SM-X210/X216); this is a ${model}`);
     await this.run_("svc power stayon usb");
     // A tablet set up offline has a stale clock; joining Wi-Fi corrects it, which would make this
@@ -307,48 +309,62 @@ export class Setup {
     if (!(await openPage())) { this.ui.warn("couldn't find 'Download and install' in Settings > Software update"); return; }
     let texts = "";
     while (Date.now() - start < 90 * 60000) {
-      await sleep(5000);
-      const nodes = await screen(this.t); texts = nodes.map((n) => n.text).join(" | ");
-      if (/software is up to date/i.test(texts)) { this.ui.ok(`software is up to date (build ${await build()}, ${installs} update(s) installed)`); await this.run_("input keyevent HOME"); return; }
-      if (await tapText(this.t, nodes, "Install now")) {
-        await sleep(3000);
-        // below 20% Samsung refuses: "Low battery ... at least 20%" (2026-12-21: the setup took that
-        // for a restart and tapped Install now six times). Charge first, screen dimmed.
-        if (await tapText(this.t, await screen(this.t), "OK")) {
-          const level = async () => +(((await this.sh("dumpsys battery").catch(() => "")).match(/level: (\d+)/) || [])[1] || 0);
-          this.ui.log(`   battery ${await level()}%: Samsung needs 20% to install; charging to 25% first`);
-          await this.run_("settings put system screen_brightness 10");
-          // a computer's USB port gives ~0.5 A: a tablet at 18% stayed at 18% for an hour (2026-12-21)
-          const t0 = Date.now();
-          while ((await level()) < 25 && Date.now() - t0 < 15 * 60000) await sleep(60000);
-          await this.run_("settings put system screen_brightness 255");
-          if ((await level()) < 20) { this.ui.warn(`battery still ${await level()}%: no OS update. Charge the tablet on a wall charger, then run the setup again`); return; }
-          this.ui.log(`   battery ${await level()}%`);
-          if (!(await openPage())) { this.ui.warn("couldn't reopen Software update after charging"); return; }
+      try {
+        await sleep(5000);
+        const nodes = await screen(this.t); texts = nodes.map((n) => n.text).join(" | ");
+        if (/software is up to date/i.test(texts)) { this.ui.ok(`software is up to date (build ${await build()}, ${installs} update(s) installed)`); await this.run_("input keyevent HOME"); return; }
+        if (await tapText(this.t, nodes, "Install now")) {
+          await sleep(3000);
+          // below 20% Samsung refuses: "Low battery ... at least 20%" (2026-12-21: the setup took that
+          // for a restart and tapped Install now six times). Charge first, screen dimmed.
+          if (await tapText(this.t, await screen(this.t), "OK")) {
+            const level = async () => +(((await this.sh("dumpsys battery").catch(() => "")).match(/level: (\d+)/) || [])[1] || 0);
+            this.ui.log(`   battery ${await level()}%: Samsung needs 20% to install; charging to 25% first`);
+            await this.run_("settings put system screen_brightness 10");
+            // a computer's USB port gives ~0.5 A: a tablet at 18% stayed at 18% for an hour (2026-12-21)
+            const t0 = Date.now();
+            while ((await level()) < 25 && Date.now() - t0 < 15 * 60000) await sleep(60000);
+            await this.run_("settings put system screen_brightness 255");
+            if ((await level()) < 20) { this.ui.warn(`battery still ${await level()}%: no OS update. Charge the tablet on a wall charger, then run the setup again`); return; }
+            this.ui.log(`   battery ${await level()}%`);
+            if (!(await openPage())) { this.ui.warn("couldn't reopen Software update after charging"); return; }
+            continue;
+          }
+          const before = await build(); installs++;
+          this.ui.log(`   installing update ${installs}: the tablet restarts, this takes several minutes`);
+          this.ui.allowQuiet?.(30 * 60000);
+          await this.reconnect(60000); await sleep(20000);
+          await this.run_("svc power stayon usb");
+          const after = await build();
+          this.ui.log(`   rebooted: ${before} -> ${after}`);
+          if (after === before && ++this.noChange >= 2) { this.ui.warn(`the update didn't install twice (still ${after}): Settings > Software update, by hand`); return; }
+          checks = 0;
+          if (!(await openPage())) { this.ui.warn("couldn't reopen Software update after the reboot"); return; }
           continue;
         }
-        const before = await build(); installs++;
-        this.ui.log(`   installing update ${installs}: the tablet restarts, this takes several minutes`);
+        if (nodes.some((n) => n.text === "Download and install") && Date.now() - lastCheck > 30000) {
+          // Android 16 sometimes just comes back to this page, with no "up to date" message: after
+          // 3 checks that found nothing, take it as up to date
+          if (++checks > 3) { this.ui.ok(`no further update offered (build ${await build()}, ${installs} update(s) installed)`); await this.run_("input keyevent HOME"); return; }
+          await tapText(this.t, nodes, "Download and install"); lastCheck = Date.now(); this.ui.log("   checking for more updates"); continue;
+        }
+        for (const l of ["Download", "Resume", "Retry", "OK"]) if (await tapText(this.t, nodes, l)) { this.ui.log(`   tapped ${l}`); break; }
+        const m = texts.match(/(\d+)%/);
+        const state = m ? `downloading ${m[1]}%` : (texts.includes("Checking") ? "checking" : "");
+        if (state && state !== last) { this.ui.log(`   ${state}`); last = state; }
+      } catch (e) {
+        // Samsung can start installing by itself once the download finishes: the tablet restarts with
+        // no Install now tap, and the next command times out (two new OEM tablets, 2026-12-21).
+        if (!/didn't finish|disconnect|closed|transfer|device/i.test(String(e?.message || e))) throw e;
+        this.ui.log("   the tablet restarted by itself (installing): waiting for it");
+        const before = await build().catch(() => ""); installs++;
         this.ui.allowQuiet?.(30 * 60000);
         await this.reconnect(60000); await sleep(20000);
         await this.run_("svc power stayon usb");
-        const after = await build();
-        this.ui.log(`   rebooted: ${before} -> ${after}`);
-        if (after === before && ++this.noChange >= 2) { this.ui.warn(`the update didn't install twice (still ${after}): Settings > Software update, by hand`); return; }
+        this.ui.log(`   rebooted: now ${await build()}`);
         checks = 0;
         if (!(await openPage())) { this.ui.warn("couldn't reopen Software update after the reboot"); return; }
-        continue;
       }
-      if (nodes.some((n) => n.text === "Download and install") && Date.now() - lastCheck > 30000) {
-        // Android 16 sometimes just comes back to this page, with no "up to date" message: after
-        // 3 checks that found nothing, take it as up to date
-        if (++checks > 3) { this.ui.ok(`no further update offered (build ${await build()}, ${installs} update(s) installed)`); await this.run_("input keyevent HOME"); return; }
-        await tapText(this.t, nodes, "Download and install"); lastCheck = Date.now(); this.ui.log("   checking for more updates"); continue;
-      }
-      for (const l of ["Download", "Resume", "Retry", "OK"]) if (await tapText(this.t, nodes, l)) { this.ui.log(`   tapped ${l}`); break; }
-      const m = texts.match(/(\d+)%/);
-      const state = m ? `downloading ${m[1]}%` : (texts.includes("Checking") ? "checking" : "");
-      if (state && state !== last) { this.ui.log(`   ${state}`); last = state; }
     }
     this.ui.warn("OS update didn't finish in 90 min: Settings > Software update > Download and install");
   }
