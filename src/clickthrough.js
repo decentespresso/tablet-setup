@@ -157,6 +157,9 @@ export const ONEUI6 = {
 };
 function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
   const P = ONEUI6;
+  // A click on a sleeping screen only wakes it: wake it first (an empty key report does nothing else).
+  const tap = async (xy) => { await p.do(() => p.wake()); await wait(0.5); await p.click(xy); };
+  const br = () => tap(BR);
   return [
     ["welcome", "First page: language English (United States), then Start", async () => {
       ui.log("   waiting until the tablet has taken keys quickly for a minute");
@@ -176,31 +179,31 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
     ["terms", "For your review: tick licence and privacy, Agree", async () => {
       // Focus starts on the licence row; Tab goes row, Details, row... (unticked after an erase)
       await k("space tab tab space"); await wait(1);
-      await p.click(BR); await wait(20, "for Easy setup");
+      await br(); await wait(20, "for Easy setup");
     }],
     ["easy_setup", "Easy setup with another device: Set up manually", async () => {
       await k("tab*3 enter"); await wait(20, "for the Wi-Fi list");
     }],
     ["wifi", "Wi-Fi: Skip (joined later over adb)", async () => {
-      await p.click(BR); await wait(4);
-      await p.click(P.wifiSkipOk); await wait(20, "for Date & time");    // "Skip Wi-Fi setup?" Skip
+      await br(); await wait(4);
+      await tap(P.wifiSkipOk); await wait(20, "for Date & time");    // "Skip Wi-Fi setup?" Skip
     }],
-    ["date_time", "Date & time: Next", async () => { await p.click(BR); await wait(20, "for Google services"); }],
+    ["date_time", "Date & time: Next", async () => { await br(); await wait(20, "for Google services"); }],
     ["google", "Google services: More, Accept", async () => {
-      await p.click(BR); await wait(4);
-      await p.click(BR); await wait(20, "for Protect your tablet");
+      await br(); await wait(4);
+      await br(); await wait(20, "for Protect your tablet");
     }],
     ["protect", "Protect your tablet: Skip, Skip anyway", async () => {
-      await p.click(BR); await wait(4);
-      await p.click(P.protectSkipOk); await wait(20, "for Samsung services");
+      await br(); await wait(4);
+      await tap(P.protectSkipOk); await wait(20, "for Samsung services");
     }],
     ["samsung", "Samsung service permissions: Agree (extras left off)", async () => {
-      await p.click(BR); await wait(20, "for Display mode");
+      await br(); await wait(20, "for Display mode");
     }],
-    ["display", "Display mode: Light, Next", async () => { await p.click(BR); await wait(22, "for 'You're all set up'"); }],
+    ["display", "Display mode: Light, Next", async () => { await br(); await wait(22, "for 'You're all set up'"); }],
     ["done", "You're all set up: Finish (the tablet drops off USB and comes back)", async () => {
       p.quiet(180000);
-      await p.click(P.finish);
+      await tap(P.finish);
       await wait(20, "for the tablet to drop off USB and come back");
       ui.log("   waiting until the tablet has stayed on USB for 30s");
       if (!(await p.waitForQuietUsb())) ui.log("   (the tablet keeps leaving USB: carrying on)");

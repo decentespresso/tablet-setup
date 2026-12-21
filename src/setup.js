@@ -186,6 +186,33 @@ export class Setup {
     return all;
   }
 
+  // Join a network through Settings > Wi-Fi, by on-screen text (Samsung Android 14, 2026-12-21).
+  async wifiByScreen(name, pass) {
+    this.ui.log("   (joining through the Wi-Fi screen)");
+    await this.run_("input keyevent WAKEUP");
+    await this.run_("am start -a android.settings.WIFI_SETTINGS"); await sleep(4000);
+    let typed = false;
+    for (let i = 0; i < 12 && !typed; i++) {
+      const doc = await dump(this.t, 3), nodes = all(doc);
+      const field = nodes.find((n) => /EditText/.test(attr(n, "class")));
+      const deny = nodes.find((n) => attr(n, "text") === "Deny");          // Samsung Keyboard's first-use question
+      if (deny) { const [x, y] = centre(deny); await tap(this.t, x, y); await sleep(1500); continue; }
+      if (field) {
+        const [x, y] = centre(field); await tap(this.t, x, y); await sleep(800);
+        await this.run_(`input text ${q(pass.replace(/ /g, "%s"))}`); await sleep(800);
+        await this.run_("input keyevent BACK"); await sleep(1200);             // hide the keyboard
+        const go = all(await dump(this.t, 3)).find((n) => attr(n, "text") === "Connect");
+        if (go) { const [cx, cy] = centre(go); await tap(this.t, cx, cy); }
+        typed = true; break;
+      }
+      const net = nodes.find((n) => attr(n, "text") === name);
+      if (net) { const [x, y] = centre(net); await tap(this.t, x, y); await sleep(3000); continue; }
+      await this.run_("input swipe 860 1400 860 600 300"); await sleep(1500);  // further down the list
+    }
+    await sleep(3000);
+    await this.run_("input keyevent HOME");
+  }
+
   async wifi() {
     const { ssid, pass } = this.o.wifi || {};
     if (!ssid || !pass) {
@@ -201,7 +228,9 @@ export class Setup {
     for (const c of cands) {
       const sec = /PSK/.test(c.flags) ? "wpa2" : /SAE/.test(c.flags) ? "wpa3" : "wpa2";
       this.ui.log(`   trying ${c.name} (${sec})`);
-      await this.run_(`cmd wifi connect-network ${q(c.name)} ${sec} ${q(pass)}`);
+      const said = await this.sh(`cmd wifi connect-network ${q(c.name)} ${sec} ${q(pass)} 2>&1`).catch((e) => e.message);
+      // Samsung's Android 14 refuses this to adb ("Uid 2000 does not have access"): use the Wi-Fi screen.
+      if (/SecurityException|does not have access/.test(said)) await this.wifiByScreen(c.name, pass);
       for (let i = 0; i < 15 && !(await this.wifiUp()); i++) await sleep(2000);
       if (await this.wifiUp()) { this.ui.ok(`Wi-Fi connected to ${c.name}`); return; }
       await this.forgetWifi();
@@ -374,6 +403,10 @@ export class Setup {
     // (seen on One UI 6, 2026-12-21): mark it as already seen.
     await this.put("secure", "immersive_mode_confirmations", "confirmed");
     await this.check("secure", "immersive_mode_confirmations", "confirmed", "no full-screen notice over Decaid");
+    // Landscape, always: a tablet standing upright turned to portrait after the setup screens, and
+    // every home-screen position below is for landscape (2026-12-21). 1 = turned 90 degrees.
+    await this.put("system", "accelerometer_rotation", 0); await this.put("system", "user_rotation", 1);
+    await this.check("system", "user_rotation", 1, "screen locked in landscape");
     await this.put("global", "device_name", DEVICE_NAME); await this.put("system", "device_name", DEVICE_NAME); await this.put("secure", "bluetooth_name", DEVICE_NAME);
     await this.run_("svc bluetooth disable"); await sleep(2000); await this.run_("svc bluetooth enable"); await sleep(4000);
     const bt = ((await this.sh("dumpsys bluetooth_manager").catch(() => "")).match(/^\s*name:\s*(.*)$/m) || [])[1]?.trim();
@@ -411,7 +444,7 @@ export class Setup {
     for (let i = 0; i < 30; i++) {
       const nodes = await screen(this.t);
       if (nodes.some((n) => n.text === "Open in Incognito tab")) { await this.run_("input keyevent BACK"); await sleep(1000); continue; }
-      if (nodes.some((n) => DONE.includes(n.desc))) {
+      if (nodes.some((n) => DONE.includes(n.desc) || /control Google Chrome/.test(n.desc || ""))) {   // also "Customise" (British English)
         this.ui.ok("Chrome set up (no account, notifications off)");
         await this.chromeTiles(); await this.chromeNewTab();
         await this.run_("input keyevent HOME");
