@@ -259,12 +259,19 @@ export class Setup {
     if (await done()) return;
     this.ui.log("   the update left Samsung's intro screens open: clicking through them");
     const WORDS = ["Start", "Next", "Continue", "Agree", "Accept", "Skip", "Done", "Finish", "OK", "Got it", "Later", "Not now", "No thanks", "Home", "More"];
+    // The update step leaves Software update open on top of the intro, and HOME can't close it
+    // while setup is incomplete (One UI 6 to 7, 2026-12-21): close Settings, and use BACK below.
+    const INTRO = /SecSetupWizard|com\.osp\.app\.signin|setupwizard/i;
+    const top = async () => ((await this.sh("dumpsys activity activities 2>/dev/null | grep -m1 topResumedActivity").catch(() => "")).match(/u0 ([\w.]+)\//) || [])[1] || "";
+    await this.run_("am force-stop com.android.settings"); await sleep(1500);
     await this.run_("input keyevent HOME"); await sleep(3000);
     for (let i = 0; i < 20 && !(await done()); i++) {
+      const front = await top();
+      if (front && !INTRO.test(front)) { await this.run_(`am force-stop ${front}`); await sleep(2000); }
       const nodes = await screen(this.t);
       const hit = WORDS.map((w) => nodes.find((n) => (n.text || n.desc).toLowerCase() === w.toLowerCase())).find(Boolean);
       if (hit) { this.ui.log(`   ${hit.text || hit.desc}`); await tap(this.t, hit.x, hit.y); }
-      else await this.run_("input keyevent HOME");
+      else await this.run_(`input keyevent ${i % 2 ? "HOME" : "BACK"}`);
       await sleep(3000);
     }
     if (await done()) this.ui.ok("update intro finished: Home works again");
