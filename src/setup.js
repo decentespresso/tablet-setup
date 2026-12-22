@@ -2,6 +2,7 @@
 // chrome-firstrun.py and tidy-home.py (see bengle-tablet-setup-knowledge.md for the why of each).
 import { sleep } from "./aoa.js";
 import { Tablet } from "./adb.js";
+import { profileFor, buildKey } from "./probe.js";
 import { dump, all, attr, bounds, centre, label, appName, screen, tap, tapText, tapMenu, longPress } from "./ui.js";
 
 const DEVICE_NAME = "Decent Tablet";
@@ -260,6 +261,26 @@ export class Setup {
       await this.finishUpdateIntro();
       if (!this.installs) break;
     }
+    // Not on the newest known build yet: ask Samsung again a few times, with a restart in between
+    for (let t = 0; t < 3 && (await this.behindLatest()); t++) {
+      this.ui.log(`   still on ${await this.buildNow()}, older than ${await this.latest()}: restarting and asking Samsung again`);
+      await this.t.reboot(); this.ui.allowQuiet?.(10 * 60000);
+      await this.reconnect(15000); await sleep(60000);
+      await this.run_("svc power stayon usb");
+      this.installs = 0;
+      await this.osUpdateOnly();
+      await this.finishUpdateIntro();
+    }
+    if (await this.behindLatest())
+      this.ui.warn(`Samsung didn't offer ${await this.latest()} (still on ${await this.buildNow()}): automatic updates stay on so the tablet updates itself; or run the setup again from the OS update`);
+  }
+
+  async buildNow() { return (await this.sh("getprop ro.build.display.id")).trim(); }
+  async latest() { return profileFor((await this.sh("getprop ro.product.model").catch(() => "")).trim())?.latest || ""; }
+  // true when the profile names a newer build than the tablet has
+  async behindLatest() {
+    const latest = await this.latest();
+    return !!latest && buildKey(await this.buildNow()) < buildKey(latest);
   }
 
   // A major update (Android 15 to 16, One UI 8) leaves Samsung's own intro to click through
@@ -296,7 +317,11 @@ export class Setup {
     if (this.o.skipOs) { this.ui.log("   skipped"); return; }
     if (!(await this.wifiUp())) { this.ui.warn("no Wi-Fi: OS update skipped"); return; }
     if ((await this.sh("pm list packages -d").catch(() => "")).includes("package:com.wssyncmldm")) {
-      this.ui.ok(`OS updates frozen by an earlier setup: staying on ${(await this.sh("getprop ro.build.display.id")).trim()}`); return;
+      if (!(await this.behindLatest())) { this.ui.ok(`OS updates frozen by an earlier setup: staying on ${await this.buildNow()}`); return; }
+      // frozen on an old build (the first OEM tablets stopped at EYL4, 2026-12-22): turn updates back on
+      this.ui.log(`   OS updates were frozen on ${await this.buildNow()}, older than ${await this.latest()}: turning them back on`);
+      for (const a of ["com.wssyncmldm", "com.sec.android.soagent", "com.samsung.android.app.updatecenter"]) await this.run_(`pm enable --user 0 ${a}`);
+      await sleep(5000);
     }
     const OPEN = "com.android.settings/.Settings$SoftwareUpdateSettingLaunchActivity";
     const build = async () => (await this.sh("getprop ro.build.display.id")).trim();
@@ -315,7 +340,7 @@ export class Setup {
       }
       return false;
     };
-    this.noChange = 0; this.rechecked = false;
+    this.noChange = 0;
     const start = Date.now(); let installs = 0, last = "", lastCheck = Date.now(), checks = 0;
     this.ui.log(`   build ${await build()}`);
     // right after the update apps are turned back on the page can open without its button: retry once
@@ -360,19 +385,8 @@ export class Setup {
           // Android 16 sometimes just comes back to this page, with no "up to date" message: after
           // 3 checks that found nothing, take it as up to date
           if (++checks > 3) {
-            // Right after a major update Samsung's server offers nothing more; after a restart it offered
-            // the next one (One UI 7 DYD9 -> DYJ5 -> One UI 8 EYL4, 2026-12-21). So: restart once and
-            // check again before calling it the latest.
-            if (installs > 0 && !this.rechecked) {
-              this.rechecked = true;
-              this.ui.log("   nothing more offered yet: restarting once and checking again");
-              await this.t.reboot(); this.ui.allowQuiet?.(10 * 60000);
-              await this.reconnect(15000); await sleep(20000);
-              await this.run_("svc power stayon usb");
-              checks = 0;
-              if (!(await openPage())) { this.ui.warn("couldn't reopen Software update after the restart"); return; }
-              continue;
-            }
+            // Samsung may hold the next update back until the post-update intro is done: osUpdate()
+            // finishes the intro and asks again (2026-12-22)
             this.ui.ok(`no further update offered (build ${await build()}, ${installs} update(s) installed)`); await this.run_("input keyevent HOME"); return;
           }
           await tapText(this.t, nodes, "Download and install"); lastCheck = Date.now(); this.ui.log("   checking for more updates"); continue;
@@ -708,6 +722,8 @@ export class Setup {
   // tablet never offers, downloads or installs a new One UI (John, 2026-12-21: new versions break
   // the setup). Reversible: pm enable, or a factory reset.
   async freezeUpdates() {
+    // never freeze an old build: leave updates on so Samsung can still bring it up to date
+    if (await this.behindLatest()) { this.ui.warn(`automatic OS updates left on: ${await this.buildNow()} is older than ${await this.latest()}`); return; }
     const apps = ["com.wssyncmldm", "com.sec.android.soagent", "com.samsung.android.app.updatecenter"];
     for (const a of apps) await this.sh(`pm disable-user --user 0 ${a} 2>&1`).catch(() => "");
     const off = new Set((await this.sh("pm list packages -d").catch(() => "")).split("\n").map((l) => l.trim().replace(/^package:/, "")));

@@ -25,11 +25,25 @@ export const PROFILES = [
     // X210XXU6DYD9 (One UI 7, Android 15: the OEM tablets after the setup's OS update), 2026-12-21
     wizard: ["E", "D", "C"],
     android: ["16", "15", "14"],
+    // The newest Samsung build seen for this model. The setup freezes OS updates only once a tablet has
+    // it. OEM tablets go CYB2 > CYC8 > DYD9 > DYJ5 > EYL4 > EZK3, and Samsung said "up to date" on
+    // EZK3 (2026-12-22). When Samsung ships a newer one, the setup simply finds it and passes this.
+    latest: "X210XXSEEZK3",
   },
   // DE1 8" tablet: to be measured with John (different wallpaper).
 ];
 
 export const profileFor = (model) => PROFILES.find((p) => p.models.includes(model));
+
+// A Samsung build as a string that sorts by age. X210XXSEEZK3 ends in bootloader E, One UI letter E,
+// year Z (2026), month K (Nov), build 3. The year letter starts again at A in 2027, so letters
+// before S count after Z.
+export function buildKey(build) {
+  const m = /([0-9A-Z])([A-Z])([A-Z])([A-L])([0-9A-Z])$/.exec((build || "").trim().split(".").pop());
+  if (!m) return "";
+  const year = m[3] < "S" ? String.fromCharCode(m[3].charCodeAt(0) + 26) : m[3];
+  return m[1] + m[2] + year + m[4] + m[5];
+}
 
 // MTP GetDeviceInfo over WebUSB. Returns {manufacturer, model, firmware, mtpSerial} or null.
 export async function mtpInfo(dev) {

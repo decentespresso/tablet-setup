@@ -5629,6 +5629,129 @@ async function connectAndAllow(p, serial, ui, { quick = false, redo = null, vari
   return tablet;
 }
 
+// src/probe.js
+function firmwareParts(fw) {
+  const m = /^([A-Z0-9]+?)([A-Z]{2})([US])([0-9A-Z])([A-Z])([A-Z])([A-L])([0-9A-Z])$/.exec(fw || "");
+  return m ? { region: m[2], bootloader: m[4], osLetter: m[5], year: m[6], month: m[7], rev: m[8] } : null;
+}
+var PROFILES = [
+  {
+    id: "tab-a9plus-bengle",
+    name: "Galaxy Tab A9+ for the Bengle",
+    models: ["SM-X210", "SM-X216"],
+    screen: "1920x1200",
+    // X210XXSEEZK3 (One UI 8, Android 16, retail), measured 2026-12-17;
+    // X210XXS6CYB2 (One UI 6, Android 14, the OEM tablets), measured 2026-12-21;
+    // X210XXU6DYD9 (One UI 7, Android 15: the OEM tablets after the setup's OS update), 2026-12-21
+    wizard: ["E", "D", "C"],
+    android: ["16", "15", "14"],
+    // The newest Samsung build seen for this model. The setup freezes OS updates only once a tablet has
+    // it. OEM tablets go CYB2 > CYC8 > DYD9 > DYJ5 > EYL4 > EZK3, and Samsung said "up to date" on
+    // EZK3 (2026-12-22). When Samsung ships a newer one, the setup simply finds it and passes this.
+    latest: "X210XXSEEZK3"
+  }
+  // DE1 8" tablet: to be measured with John (different wallpaper).
+];
+var profileFor = (model) => PROFILES.find((p) => p.models.includes(model));
+function buildKey(build) {
+  const m = /([0-9A-Z])([A-Z])([A-Z])([A-L])([0-9A-Z])$/.exec((build || "").trim().split(".").pop());
+  if (!m) return "";
+  const year = m[3] < "S" ? String.fromCharCode(m[3].charCodeAt(0) + 26) : m[3];
+  return m[1] + m[2] + year + m[4] + m[5];
+}
+async function mtpInfo(dev2) {
+  const iface = dev2.configuration?.interfaces.find((i) => i.alternate.interfaceClass === 6);
+  if (!iface) return null;
+  const alt = iface.alternate;
+  const epIn = alt.endpoints.find((e) => e.direction === "in" && e.type === "bulk")?.endpointNumber;
+  const epOut = alt.endpoints.find((e) => e.direction === "out" && e.type === "bulk")?.endpointNumber;
+  if (!epIn || !epOut) return null;
+  if (!dev2.opened) await dev2.open();
+  try {
+    await dev2.claimInterface(iface.interfaceNumber);
+    const cmd = new DataView(new ArrayBuffer(12));
+    cmd.setUint32(0, 12, true);
+    cmd.setUint16(4, 1, true);
+    cmd.setUint16(6, 4097, true);
+    cmd.setUint32(8, 1, true);
+    await dev2.transferOut(epOut, cmd.buffer);
+    let buf = new Uint8Array(0);
+    for (let i = 0; i < 8; i++) {
+      const r = await dev2.transferIn(epIn, 16384);
+      const b = new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
+      const n = new Uint8Array(buf.length + b.length);
+      n.set(buf);
+      n.set(b, buf.length);
+      buf = n;
+      if (buf.length >= 12 && buf.length >= new DataView(buf.buffer).getUint32(0, true)) break;
+    }
+    const dv = new DataView(buf.buffer);
+    if (dv.getUint16(4, true) !== 2) return null;
+    let o = 12;
+    const u16 = () => {
+      const v = dv.getUint16(o, true);
+      o += 2;
+      return v;
+    };
+    const u322 = () => {
+      const v = dv.getUint32(o, true);
+      o += 4;
+      return v;
+    };
+    const str = () => {
+      const n = dv.getUint8(o);
+      o += 1;
+      let s = "";
+      for (let i = 0; i < n; i++) {
+        const c = u16();
+        if (c) s += String.fromCharCode(c);
+      }
+      return s;
+    };
+    const arr = () => {
+      const n = u322();
+      o += 2 * n;
+    };
+    u16();
+    u322();
+    u16();
+    str();
+    u16();
+    arr();
+    arr();
+    arr();
+    arr();
+    arr();
+    const info = { manufacturer: str(), model: str(), firmware: str(), mtpSerial: str() };
+    try {
+      await dev2.transferIn(epIn, 512);
+    } catch {
+    }
+    return info;
+  } catch (e) {
+    mtpInfo.lastError = e.message || String(e);
+    return null;
+  } finally {
+    try {
+      await dev2.releaseInterface(iface.interfaceNumber);
+    } catch {
+    }
+  }
+}
+function judgeBeforeWizard(info) {
+  if (!info) return { ok: false, reason: "couldn't read the tablet's model over USB (is it unlocked and on its first setup screen?)" };
+  const profile = profileFor(info.model);
+  if (!profile) return { ok: false, reason: `this is a ${info.model}: no setup is known for it` };
+  const fw = firmwareParts(info.firmware);
+  if (!fw || !profile.wizard.includes(fw.osLetter))
+    return { ok: false, profile, reason: `${info.model} with Samsung software ${info.firmware}: its setup screens haven't been measured yet, so they can't be clicked through safely` };
+  return { ok: true, profile };
+}
+function variantFor(info) {
+  const fw = firmwareParts(info?.firmware);
+  return fw?.osLetter === "C" ? "oneui6" : "oneui8";
+}
+
 // src/ui.js
 async function dump(t, tries = 8) {
   for (let i = 0; i < tries; i++) {
@@ -6029,6 +6152,30 @@ var Setup = class {
       await this.finishUpdateIntro();
       if (!this.installs) break;
     }
+    for (let t = 0; t < 3 && await this.behindLatest(); t++) {
+      this.ui.log(`   still on ${await this.buildNow()}, older than ${await this.latest()}: restarting and asking Samsung again`);
+      await this.t.reboot();
+      this.ui.allowQuiet?.(10 * 6e4);
+      await this.reconnect(15e3);
+      await sleep(6e4);
+      await this.run_("svc power stayon usb");
+      this.installs = 0;
+      await this.osUpdateOnly();
+      await this.finishUpdateIntro();
+    }
+    if (await this.behindLatest())
+      this.ui.warn(`Samsung didn't offer ${await this.latest()} (still on ${await this.buildNow()}): automatic updates stay on so the tablet updates itself; or run the setup again from the OS update`);
+  }
+  async buildNow() {
+    return (await this.sh("getprop ro.build.display.id")).trim();
+  }
+  async latest() {
+    return profileFor((await this.sh("getprop ro.product.model").catch(() => "")).trim())?.latest || "";
+  }
+  // true when the profile names a newer build than the tablet has
+  async behindLatest() {
+    const latest = await this.latest();
+    return !!latest && buildKey(await this.buildNow()) < buildKey(latest);
   }
   // A major update (Android 15 to 16, One UI 8) leaves Samsung's own intro to click through
   // ("Welcome, One UI 8.0: Start", Samsung account: More, Skip, Side button: Next, "You're all set
@@ -6072,8 +6219,13 @@ var Setup = class {
       return;
     }
     if ((await this.sh("pm list packages -d").catch(() => "")).includes("package:com.wssyncmldm")) {
-      this.ui.ok(`OS updates frozen by an earlier setup: staying on ${(await this.sh("getprop ro.build.display.id")).trim()}`);
-      return;
+      if (!await this.behindLatest()) {
+        this.ui.ok(`OS updates frozen by an earlier setup: staying on ${await this.buildNow()}`);
+        return;
+      }
+      this.ui.log(`   OS updates were frozen on ${await this.buildNow()}, older than ${await this.latest()}: turning them back on`);
+      for (const a of ["com.wssyncmldm", "com.sec.android.soagent", "com.samsung.android.app.updatecenter"]) await this.run_(`pm enable --user 0 ${a}`);
+      await sleep(5e3);
     }
     const OPEN = "com.android.settings/.Settings$SoftwareUpdateSettingLaunchActivity";
     const build = async () => (await this.sh("getprop ro.build.display.id")).trim();
@@ -6095,7 +6247,6 @@ var Setup = class {
       return false;
     };
     this.noChange = 0;
-    this.rechecked = false;
     const start = Date.now();
     let installs = 0, last = "", lastCheck = Date.now(), checks = 0;
     this.ui.log(`   build ${await build()}`);
@@ -6162,21 +6313,6 @@ var Setup = class {
         }
         if (nodes.some((n) => n.text === "Download and install") && Date.now() - lastCheck > 3e4) {
           if (++checks > 3) {
-            if (installs > 0 && !this.rechecked) {
-              this.rechecked = true;
-              this.ui.log("   nothing more offered yet: restarting once and checking again");
-              await this.t.reboot();
-              this.ui.allowQuiet?.(10 * 6e4);
-              await this.reconnect(15e3);
-              await sleep(2e4);
-              await this.run_("svc power stayon usb");
-              checks = 0;
-              if (!await openPage()) {
-                this.ui.warn("couldn't reopen Software update after the restart");
-                return;
-              }
-              continue;
-            }
             this.ui.ok(`no further update offered (build ${await build()}, ${installs} update(s) installed)`);
             await this.run_("input keyevent HOME");
             return;
@@ -6608,6 +6744,10 @@ var Setup = class {
   // tablet never offers, downloads or installs a new One UI (John, 2026-12-21: new versions break
   // the setup). Reversible: pm enable, or a factory reset.
   async freezeUpdates() {
+    if (await this.behindLatest()) {
+      this.ui.warn(`automatic OS updates left on: ${await this.buildNow()} is older than ${await this.latest()}`);
+      return;
+    }
     const apps = ["com.wssyncmldm", "com.sec.android.soagent", "com.samsung.android.app.updatecenter"];
     for (const a of apps) await this.sh(`pm disable-user --user 0 ${a} 2>&1`).catch(() => "");
     const off = new Set((await this.sh("pm list packages -d").catch(() => "")).split("\n").map((l) => l.trim().replace(/^package:/, "")));
@@ -6854,119 +6994,6 @@ var Setup = class {
     await playing() ? this.ui.ok("playing Decent's videos (the sound says it's finished)") : this.ui.warn("the videos at the end didn't start playing");
   }
 };
-
-// src/probe.js
-function firmwareParts(fw) {
-  const m = /^([A-Z0-9]+?)([A-Z]{2})([US])([0-9A-Z])([A-Z])([A-Z])([A-L])([0-9A-Z])$/.exec(fw || "");
-  return m ? { region: m[2], bootloader: m[4], osLetter: m[5], year: m[6], month: m[7], rev: m[8] } : null;
-}
-var PROFILES = [
-  {
-    id: "tab-a9plus-bengle",
-    name: "Galaxy Tab A9+ for the Bengle",
-    models: ["SM-X210", "SM-X216"],
-    screen: "1920x1200",
-    // X210XXSEEZK3 (One UI 8, Android 16, retail), measured 2026-12-17;
-    // X210XXS6CYB2 (One UI 6, Android 14, the OEM tablets), measured 2026-12-21;
-    // X210XXU6DYD9 (One UI 7, Android 15: the OEM tablets after the setup's OS update), 2026-12-21
-    wizard: ["E", "D", "C"],
-    android: ["16", "15", "14"]
-  }
-  // DE1 8" tablet: to be measured with John (different wallpaper).
-];
-var profileFor = (model) => PROFILES.find((p) => p.models.includes(model));
-async function mtpInfo(dev2) {
-  const iface = dev2.configuration?.interfaces.find((i) => i.alternate.interfaceClass === 6);
-  if (!iface) return null;
-  const alt = iface.alternate;
-  const epIn = alt.endpoints.find((e) => e.direction === "in" && e.type === "bulk")?.endpointNumber;
-  const epOut = alt.endpoints.find((e) => e.direction === "out" && e.type === "bulk")?.endpointNumber;
-  if (!epIn || !epOut) return null;
-  if (!dev2.opened) await dev2.open();
-  try {
-    await dev2.claimInterface(iface.interfaceNumber);
-    const cmd = new DataView(new ArrayBuffer(12));
-    cmd.setUint32(0, 12, true);
-    cmd.setUint16(4, 1, true);
-    cmd.setUint16(6, 4097, true);
-    cmd.setUint32(8, 1, true);
-    await dev2.transferOut(epOut, cmd.buffer);
-    let buf = new Uint8Array(0);
-    for (let i = 0; i < 8; i++) {
-      const r = await dev2.transferIn(epIn, 16384);
-      const b = new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
-      const n = new Uint8Array(buf.length + b.length);
-      n.set(buf);
-      n.set(b, buf.length);
-      buf = n;
-      if (buf.length >= 12 && buf.length >= new DataView(buf.buffer).getUint32(0, true)) break;
-    }
-    const dv = new DataView(buf.buffer);
-    if (dv.getUint16(4, true) !== 2) return null;
-    let o = 12;
-    const u16 = () => {
-      const v = dv.getUint16(o, true);
-      o += 2;
-      return v;
-    };
-    const u322 = () => {
-      const v = dv.getUint32(o, true);
-      o += 4;
-      return v;
-    };
-    const str = () => {
-      const n = dv.getUint8(o);
-      o += 1;
-      let s = "";
-      for (let i = 0; i < n; i++) {
-        const c = u16();
-        if (c) s += String.fromCharCode(c);
-      }
-      return s;
-    };
-    const arr = () => {
-      const n = u322();
-      o += 2 * n;
-    };
-    u16();
-    u322();
-    u16();
-    str();
-    u16();
-    arr();
-    arr();
-    arr();
-    arr();
-    arr();
-    const info = { manufacturer: str(), model: str(), firmware: str(), mtpSerial: str() };
-    try {
-      await dev2.transferIn(epIn, 512);
-    } catch {
-    }
-    return info;
-  } catch (e) {
-    mtpInfo.lastError = e.message || String(e);
-    return null;
-  } finally {
-    try {
-      await dev2.releaseInterface(iface.interfaceNumber);
-    } catch {
-    }
-  }
-}
-function judgeBeforeWizard(info) {
-  if (!info) return { ok: false, reason: "couldn't read the tablet's model over USB (is it unlocked and on its first setup screen?)" };
-  const profile = profileFor(info.model);
-  if (!profile) return { ok: false, reason: `this is a ${info.model}: no setup is known for it` };
-  const fw = firmwareParts(info.firmware);
-  if (!fw || !profile.wizard.includes(fw.osLetter))
-    return { ok: false, profile, reason: `${info.model} with Samsung software ${info.firmware}: its setup screens haven't been measured yet, so they can't be clicked through safely` };
-  return { ok: true, profile };
-}
-function variantFor(info) {
-  const fw = firmwareParts(info?.firmware);
-  return fw?.osLetter === "C" ? "oneui6" : "oneui8";
-}
 
 // src/main.js
 var LOCAL = ["127.0.0.1", "localhost"].includes(location.hostname);
