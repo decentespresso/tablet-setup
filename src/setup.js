@@ -248,9 +248,18 @@ export class Setup {
   }
 
   // ---- 1. Samsung OS update (port of samsung-update.py) -----------------------------------------
+  // Samsung's server can hold the next update back until the post-update intro is done: three OEM
+  // tablets stopped at One UI 7 DYD9 with "nothing more" even after a restart, and once the intro
+  // was clicked through the next update was offered (2026-12-22). So after a round that installed
+  // something, finish the intro and check again, until a round installs nothing.
   async osUpdate() {
-    await this.osUpdateOnly();
-    await this.finishUpdateIntro();
+    for (let round = 0; round < 5; round++) {
+      if (round) this.ui.log("   intro done: checking Samsung for a further update");
+      this.installs = 0;
+      await this.osUpdateOnly();
+      await this.finishUpdateIntro();
+      if (!this.installs) break;
+    }
   }
 
   // A major update (Android 15 to 16, One UI 8) leaves Samsung's own intro to click through
@@ -309,7 +318,9 @@ export class Setup {
     this.noChange = 0; this.rechecked = false;
     const start = Date.now(); let installs = 0, last = "", lastCheck = Date.now(), checks = 0;
     this.ui.log(`   build ${await build()}`);
-    if (!(await openPage())) { this.ui.warn("couldn't find 'Download and install' in Settings > Software update"); return; }
+    // right after the update apps are turned back on the page can open without its button: retry once
+    const retry = async () => { await this.run_("am force-stop com.android.settings"); await sleep(5000); return openPage(); };
+    if (!(await openPage()) && !(await retry())) { this.ui.warn("couldn't find 'Download and install' in Settings > Software update"); return; }
     let texts = "";
     while (Date.now() - start < 90 * 60000) {
       try {
@@ -333,7 +344,7 @@ export class Setup {
             if (!(await openPage())) { this.ui.warn("couldn't reopen Software update after charging"); return; }
             continue;
           }
-          const before = await build(); installs++;
+          const before = await build(); installs++; this.installs = installs;
           this.ui.log(`   installing update ${installs}: the tablet restarts, this takes several minutes`);
           this.ui.allowQuiet?.(30 * 60000);
           await this.reconnect(60000); await sleep(20000);
@@ -375,7 +386,7 @@ export class Setup {
         // no Install now tap, and the next command times out (two new OEM tablets, 2026-12-21).
         if (!/didn't finish|disconnect|closed|transfer|device/i.test(String(e?.message || e))) throw e;
         this.ui.log("   the tablet restarted by itself (installing): waiting for it");
-        const before = await build().catch(() => ""); installs++;
+        const before = await build().catch(() => ""); installs++; this.installs = installs;
         this.ui.allowQuiet?.(30 * 60000);
         await this.reconnect(60000); await sleep(20000);
         await this.run_("svc power stayon usb");

@@ -6017,9 +6017,18 @@ var Setup = class {
     for (const id of ids) await this.run_(`cmd wifi forget-network ${id}`);
   }
   // ---- 1. Samsung OS update (port of samsung-update.py) -----------------------------------------
+  // Samsung's server can hold the next update back until the post-update intro is done: three OEM
+  // tablets stopped at One UI 7 DYD9 with "nothing more" even after a restart, and once the intro
+  // was clicked through the next update was offered (2026-12-22). So after a round that installed
+  // something, finish the intro and check again, until a round installs nothing.
   async osUpdate() {
-    await this.osUpdateOnly();
-    await this.finishUpdateIntro();
+    for (let round = 0; round < 5; round++) {
+      if (round) this.ui.log("   intro done: checking Samsung for a further update");
+      this.installs = 0;
+      await this.osUpdateOnly();
+      await this.finishUpdateIntro();
+      if (!this.installs) break;
+    }
   }
   // A major update (Android 15 to 16, One UI 8) leaves Samsung's own intro to click through
   // ("Welcome, One UI 8.0: Start", Samsung account: More, Skip, Side button: Next, "You're all set
@@ -6090,7 +6099,12 @@ var Setup = class {
     const start = Date.now();
     let installs = 0, last = "", lastCheck = Date.now(), checks = 0;
     this.ui.log(`   build ${await build()}`);
-    if (!await openPage()) {
+    const retry = async () => {
+      await this.run_("am force-stop com.android.settings");
+      await sleep(5e3);
+      return openPage();
+    };
+    if (!await openPage() && !await retry()) {
       this.ui.warn("couldn't find 'Download and install' in Settings > Software update");
       return;
     }
@@ -6127,6 +6141,7 @@ var Setup = class {
           }
           const before = await build();
           installs++;
+          this.installs = installs;
           this.ui.log(`   installing update ${installs}: the tablet restarts, this takes several minutes`);
           this.ui.allowQuiet?.(30 * 6e4);
           await this.reconnect(6e4);
@@ -6186,6 +6201,7 @@ var Setup = class {
         this.ui.log("   the tablet restarted by itself (installing): waiting for it");
         const before = await build().catch(() => "");
         installs++;
+        this.installs = installs;
         this.ui.allowQuiet?.(30 * 6e4);
         await this.reconnect(6e4);
         await sleep(2e4);
