@@ -252,9 +252,10 @@ var Pad = class {
   }
   // Swipe up with the mouse (button held): past the "Swipe to open" lock screen, which comes back
   // each time the screen goes dark. Android doesn't show "Allow USB debugging?" over it (seen with a
-  // camera on factory-EZK3 SM-X210s, 2026-12-22). Done near the left edge, clear of any question box.
-  // On an unlocked home screen the same swipe opens the app list: press Home after it.
-  async swipeUp(x = 300, y = 1e3) {
+  // camera on factory-EZK3 SM-X210s, 2026-12-22). Only before adb asks: a touch outside the question
+  // can dismiss it. On an unlocked home screen the same swipe opens the app list (from (300,1000) it
+  // opened Gallery): press Home after it. From the right side, clear of the home screen's icons.
+  async swipeUp(x = 1700, y = 1e3) {
     await this.goto(x, y);
     await this.do(async () => {
       await this.rel(1, 0, 0);
@@ -5302,7 +5303,7 @@ var LAST_LEFT_ROW = [220, 1040];
 var BUILD_NUMBER = [989, 675];
 var STAY_AWAKE = [1786, 668];
 var DEV_SCROLL = 14;
-var USB_DEBUG_ROW = [1004, 775];
+var USB_DEBUG_FOUND = [1004, 1060];
 var SEARCH = [700, 375];
 var KBD_DENY = [780, 1029];
 var FIRST_RESULT = [1e3, 330];
@@ -5343,7 +5344,37 @@ function steps(p, ui, variant = "oneui8") {
     return held;
   };
   if (variant === "oneui6") return oneUi6(p, ui, { wait, wakeUp, k, SLOW });
-  return [
+  const usbRestart = async () => {
+    await wakeUp();
+    await freshSettings2();
+    await p.click(PANE_GAP);
+    await wait(2);
+    await p.click(SEARCH);
+    await wait(3);
+    await k("u s b space d e b u g g i n g");
+    await wait(5);
+    await p.click(KBD_DENY);
+    await wait(2);
+    await p.click(FIRST_RESULT);
+    await wait(4);
+    p.quiet(15e4);
+    let t = Date.now();
+    await p.click(USB_DEBUG_FOUND);
+    await wait(5);
+    await p.waitForQuietUsb(1e4, 6e4);
+    if (p.changedSince(t)) await p.reconnect({ onReplug: ui.replug });
+    t = Date.now();
+    await p.click(USB_DEBUG_FOUND);
+    await wait(3);
+    await k("tab tab enter");
+    await wait(5);
+    ui.log("   waiting until the tablet has stayed on USB for 30s");
+    await p.waitForQuietUsb(3e4, 12e4);
+    if (p.changedSince(t)) await p.reconnect({ onReplug: ui.replug });
+    p.quiet(0);
+    ui.replugDone();
+  };
+  const list = [
     ["welcome", "First page: language English (United States), then Start", async () => {
       ui.log("   waiting until the tablet has taken keys quickly for a minute");
       await p.responsive({ need: 60, gap: 1e3, maxMs: 30 * 6e4 });
@@ -5450,9 +5481,18 @@ function steps(p, ui, variant = "oneui8") {
       await wait(4);
       await p.click(STAY_AWAKE);
       await wait(2);
-      await p.wheel(RIGHT_PANE, -DEV_SCROLL);
+      await freshSettings2();
+      await p.click(PANE_GAP);
+      await wait(2);
+      await p.click(SEARCH);
+      await wait(3);
+      await k("u s b space d e b u g g i n g");
+      await wait(5);
+      await p.click(KBD_DENY);
+      await wait(2);
+      await p.click(FIRST_RESULT);
       await wait(4);
-      await p.click(USB_DEBUG_ROW);
+      await p.click(USB_DEBUG_FOUND);
       await wait(3);
       p.quiet(15e4);
       const t = Date.now();
@@ -5465,6 +5505,8 @@ function steps(p, ui, variant = "oneui8") {
       ui.replugDone();
     }]
   ];
+  list.usbRestart = usbRestart;
+  return list;
 }
 var BR = [1720, 1100];
 var ONEUI6 = {
@@ -5603,7 +5645,7 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
     }]
   ];
 }
-async function connectAndAllow(p, serial, ui, { quick = false, redo = null, variant = "oneui8" } = {}) {
+async function connectAndAllow(p, serial, ui, { quick = false, redo = null, restart = null, variant = "oneui8" } = {}) {
   let tablet = null, err = null;
   await p.do(() => p.wake());
   await sleep(800);
@@ -5632,6 +5674,22 @@ async function connectAndAllow(p, serial, ui, { quick = false, redo = null, vari
     await p.keys("home");
     await sleep(1500);
   }
+  const rounds = restart ? 3 : 1;
+  for (let round = 0; ; round++) {
+    const last = round >= rounds - 1;
+    const r = await connectRound(p, serial, ui, { quick, variant, last });
+    if (r.tablet) return r.tablet;
+    if (!r.asked || last) {
+      r.err.asked = r.asked;
+      throw r.err;
+    }
+    ui.log("   the tablet asks, but its question didn't come up on the screen: USB debugging off and on again");
+    quick = false;
+    await restart();
+  }
+}
+async function connectRound(p, serial, ui, { quick, variant, last }) {
+  let tablet = null, err = null;
   let asked = 0, noAnswers = 0;
   const answer = async () => {
     const n = ++asked;
@@ -5644,8 +5702,6 @@ async function connectAndAllow(p, serial, ui, { quick = false, redo = null, vari
     await p.do(() => p.wake()).catch(() => {
     });
     await sleep(1200);
-    if (!quick) await p.swipeUp().catch(() => {
-    });
     if (tablet || err || n !== asked) return;
     if (variant === "oneui6") {
       await p.click(ONEUI6.allowAlways).catch((e) => ui.log("  click failed: " + e.message));
@@ -5656,7 +5712,8 @@ async function connectAndAllow(p, serial, ui, { quick = false, redo = null, vari
   const pending = Tablet.connect(serial, ui.log, {
     // quick: with USB debugging off the tablet never answers at all; on, it answers or asks "Allow?"
     // within a second or two. So 15 s of silence means off (it was 100 s).
-    timeoutMs: quick ? 2e4 : 10 * 6e4,
+    // Not the last round: one retry, then USB debugging off and on.
+    timeoutMs: quick ? 2e4 : last ? 10 * 6e4 : 1e5,
     firstTryMs: quick ? 15e3 : 45e3,
     onPrompt: () => {
       answer();
@@ -5669,13 +5726,13 @@ async function connectAndAllow(p, serial, ui, { quick = false, redo = null, vari
         ui.log("   no answer yet: asking again");
         return;
       }
+      if (!last) return;
       ui.stuck("On the tablet: tick \u201CAlways allow from this computer\u201D and tap Allow. No such question on the tablet? Unplug it and plug it back in.");
     }
   }).then((t) => tablet = t, (e) => err = e);
   await pending;
   ui.replugDone();
-  if (err) throw err;
-  return tablet;
+  return { tablet, err, asked };
 }
 
 // src/probe.js
@@ -7398,7 +7455,9 @@ async function setUp(d, card, from) {
       if (force) variant = "oneui" + force;
       pad.gain = GAIN[variant];
       if (await findAdbDevice(d.serialNumber)) {
-        tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true, variant }).catch((e) => {
+        const restart = steps(pad, ui, variant).usbRestart;
+        tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true, variant, restart }).catch((e) => {
+          if (e.asked) throw e;
           ui.log(`   adb doesn't answer (${e.message}): going through the setup screens`);
           return null;
         });
@@ -7466,7 +7525,7 @@ async function setUp(d, card, from) {
           await step("usb_debugging")();
         }]
       ];
-      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { redo, variant });
+      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { redo, variant, restart: clicks.usbRestart });
       if (!known2 && !info) {
         const s = await new Setup(tablet, ui, {}).state(), profile = profileFor(s.model);
         ui.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);

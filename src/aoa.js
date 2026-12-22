@@ -226,9 +226,10 @@ export class Pad {
 
   // Swipe up with the mouse (button held): past the "Swipe to open" lock screen, which comes back
   // each time the screen goes dark. Android doesn't show "Allow USB debugging?" over it (seen with a
-  // camera on factory-EZK3 SM-X210s, 2026-12-22). Done near the left edge, clear of any question box.
-  // On an unlocked home screen the same swipe opens the app list: press Home after it.
-  async swipeUp(x = 300, y = 1000) {
+  // camera on factory-EZK3 SM-X210s, 2026-12-22). Only before adb asks: a touch outside the question
+  // can dismiss it. On an unlocked home screen the same swipe opens the app list (from (300,1000) it
+  // opened Gallery): press Home after it. From the right side, clear of the home screen's icons.
+  async swipeUp(x = 1700, y = 1000) {
     await this.goto(x, y);
     await this.do(async () => {
       await this.rel(1, 0, 0); await sleep(50);

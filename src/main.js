@@ -278,7 +278,11 @@ async function setUp(d, card, from) {
       if (force) variant = "oneui" + force;
       pad.gain = GAIN[variant];
       if (await findAdbDevice(d.serialNumber)) {
-        tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true, variant }).catch((e) => {
+        // If the tablet asks "Allow USB debugging?", USB debugging is on, so it's past its setup
+        // screens: never fall back to them then (their keys went into its home screen, 2026-12-22).
+        const restart = clickSteps(pad, ui, variant).usbRestart;
+        tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { quick: true, variant, restart }).catch((e) => {
+          if (e.asked) throw e;
           ui.log(`   adb doesn't answer (${e.message}): going through the setup screens`); return null;
         });
       }
@@ -334,7 +338,7 @@ async function setUp(d, card, from) {
         ["turning it on again in Developer options", async () => { await pad.keys("meta+i"); await sleep(5000); await step("usb_debugging")(); }],
         ["Developer options isn't there yet: Build number first", async () => { await step("settings")(); await step("usb_debugging")(); }],
       ];
-      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { redo, variant });
+      tablet = openTablet = await connectAndAllow(pad, d.serialNumber, ui, { redo, variant, restart: clicks.usbRestart });
       if (!known && !info) {
         const s = await new Setup(tablet, ui, {}).state(), profile = profileFor(s.model);
         ui.log(`   ${s.model}, Android ${s.android}, build ${s.build}`);

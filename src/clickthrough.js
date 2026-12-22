@@ -6,10 +6,16 @@ import { Tablet, findAdbDevice } from "./adb.js";
 
 const LEFT_PANE = [220, 640], RIGHT_PANE = [1300, 700], PANE_GAP = [800, 300];
 const LAST_LEFT_ROW = [220, 1040];
-// SOFTWARE_INFO: with About tablet scrolled to the bottom (its rows above move: tablet name, phone
-// rows). USB_DEBUG_ROW: 800 hits the row on Android 16 (centre ~815) and Android 15 (~770).
+// SOFTWARE_INFO, BUILD_NUMBER: with About tablet scrolled to the bottom (its rows above move: tablet
+// name, phone rows). One UI 8 now gets to Build number by search (below), BUILD_NUMBER still applies.
 const SOFTWARE_INFO = [1044, 700], BUILD_NUMBER = [989, 675];
-const STAY_AWAKE = [1786, 668], DEV_SCROLL = 14, USB_DEBUG_ROW = [1004, 775];
+const STAY_AWAKE = [1786, 668], DEV_SCROLL = 14;   // DEV_SCROLL: One UI 6
+// USB debugging, found by Settings search too: opening the result scrolls Developer options until
+// the row is the last one above the taskbar. Scrolling there ourselves put it in a different place
+// on each firmware, and a click on the "Debugging" heading above it left no question to answer, so
+// the Tab Tab Enter for that question switched Developer options off (2026-12-22, camera).
+// Measured with the pointer on the camera: y 1035 is the row's top edge, 1120 the taskbar.
+const USB_DEBUG_FOUND = [1004, 1060];
 // Settings search, for Build number: the rows of About tablet differ between tablets (the OEM ones
 // have a Samsung Care+ row at the bottom, so a click for Software information opened that instead,
 // 2026-12-22), but a search for "build number" always has one result, in the same place.
@@ -58,7 +64,37 @@ export function steps(p, ui, variant = "oneui8") {
     return held;
   };
   if (variant === "oneui6") return oneUi6(p, ui, { wait, wakeUp, k, SLOW });
-  return [
+  // USB debugging off and on again, for a tablet that asks "Allow USB debugging?" but shows no such
+  // question. It shows the question only for the first request after USB debugging starts: once
+  // that one is missed (asked while the screen was locked, or closed by a key), it asks again
+  // silently, until USB debugging restarts. Unplugging the tablet did the same. Seen with a
+  // camera, 2026-12-22. Used only when adb is on, so the first click turns it off (no question).
+  // Not one of the steps: connectAndAllow calls it when needed (steps(...).usbRestart).
+  const usbRestart = async () => {
+    await wakeUp();
+    await freshSettings();
+    await p.click(PANE_GAP); await wait(2);
+    await p.click(SEARCH); await wait(3);
+    await k("u s b space d e b u g g i n g"); await wait(5);
+    await p.click(KBD_DENY); await wait(2);
+    await p.click(FIRST_RESULT); await wait(4);
+    p.quiet(150000);
+    let t = Date.now();
+    await p.click(USB_DEBUG_FOUND);                    // off: the tablet leaves USB and comes back
+    await wait(5);
+    await p.waitForQuietUsb(10000, 60000);
+    if (p.changedSince(t)) await p.reconnect({ onReplug: ui.replug });
+    t = Date.now();
+    await p.click(USB_DEBUG_FOUND); await wait(3);     // on
+    await k("tab tab enter");                          // "Allow USB debugging?": OK
+    await wait(5);
+    ui.log("   waiting until the tablet has stayed on USB for 30s");
+    await p.waitForQuietUsb(30000, 120000);
+    if (p.changedSince(t)) await p.reconnect({ onReplug: ui.replug });
+    p.quiet(0);
+    ui.replugDone();
+  };
+  const list = [
     ["welcome", "First page: language English (United States), then Start", async () => {
       // Tab = the language box, Enter opens the list; Up x40 = top of the list; English (United
       // States) is 23 rows down; Enter picks it; from the top row Shift+Tab wraps round to OK.
@@ -144,8 +180,13 @@ export function steps(p, ui, variant = "oneui8") {
       await p.wheel(LEFT_PANE, -40); await wait(3);      // Developer options is now the last row
       await p.click(LAST_LEFT_ROW); await wait(4);
       await p.click(STAY_AWAKE); await wait(2);
-      await p.wheel(RIGHT_PANE, -DEV_SCROLL); await wait(4);
-      await p.click(USB_DEBUG_ROW); await wait(3);
+      await freshSettings();
+      await p.click(PANE_GAP); await wait(2);
+      await p.click(SEARCH); await wait(3);
+      await k("u s b space d e b u g g i n g"); await wait(5);
+      await p.click(KBD_DENY); await wait(2);
+      await p.click(FIRST_RESULT); await wait(4);        // Developer options, USB debugging at the bottom
+      await p.click(USB_DEBUG_FOUND); await wait(3);
       // With USB debugging on, the tablet leaves USB and comes back with its adb connection: send
       // nothing (no keep-awake tap either) until it has stayed on USB for 30 s. A key in that drop
       // jammed its USB keyboard (2026-12-19, Mac, through a USB hub).
@@ -162,6 +203,8 @@ export function steps(p, ui, variant = "oneui8") {
       ui.replugDone();
     }],
   ];
+  list.usbRestart = usbRestart;
+  return list;
 }
 
 // One UI 6 (Android 14, X210XXS6CYB2: the OEM tablets), worked out 2026-12-21 with a camera on an
@@ -272,7 +315,7 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
 // keyboard while it waits. Returns the Tablet.
 // quick: give up after ~15 s when the tablet never even asks (a freshly erased tablet offers adb on
 // USB while its setup screens show, but adb doesn't answer until they're done).
-export async function connectAndAllow(p, serial, ui, { quick = false, redo = null, variant = "oneui8" } = {}) {
+export async function connectAndAllow(p, serial, ui, { quick = false, redo = null, restart = null, variant = "oneui8" } = {}) {
   let tablet = null, err = null;
   // The prompt is answered with keys, not clicks: its position depends on the app in front (it sits
   // lower over a full-screen app like Decaid), its keyboard order doesn't. Tab = "Always allow from
@@ -308,6 +351,22 @@ export async function connectAndAllow(p, serial, ui, { quick = false, redo = nul
   }
   // Answer the question each time the tablet asks (after a retry it asks again), two seconds after
   // this page's key goes out: earlier, the keys can reach the tablet before the question is up.
+  // Up to three rounds: when the tablet asked but the answer didn't take, the question most likely
+  // never came up on its screen (see usbRestart): USB debugging off and on, and ask again.
+  const rounds = restart ? 3 : 1;
+  for (let round = 0; ; round++) {
+    const last = round >= rounds - 1;
+    const r = await connectRound(p, serial, ui, { quick, variant, last });
+    if (r.tablet) return r.tablet;
+    if (!r.asked || last) { r.err.asked = r.asked; throw r.err; }
+    ui.log("   the tablet asks, but its question didn't come up on the screen: USB debugging off and on again");
+    quick = false;
+    await restart();
+  }
+}
+
+async function connectRound(p, serial, ui, { quick, variant, last }) {
+  let tablet = null, err = null;
   let asked = 0, noAnswers = 0;
   const answer = async () => {
     const n = ++asked;
@@ -317,8 +376,6 @@ export async function connectAndAllow(p, serial, ui, { quick = false, redo = nul
     // The screen may have gone dark while adb waited: then the first key only wakes it, and every key
     // after it lands one place off (Tab Space Tab Tab Enter pressed Cancel). Wake it first.
     await p.do(() => p.wake()).catch(() => {}); await sleep(800); await p.do(() => p.wake()).catch(() => {}); await sleep(1200);
-    // and the question isn't shown at all on the lock screen: swipe past it (the swipe misses the box)
-    if (!quick) await p.swipeUp().catch(() => {});
     if (tablet || err || n !== asked) return;
     if (variant === "oneui6") {
       await p.click(ONEUI6.allowAlways).catch((e) => ui.log("  click failed: " + e.message)); await sleep(600);
@@ -328,18 +385,19 @@ export async function connectAndAllow(p, serial, ui, { quick = false, redo = nul
   const pending = Tablet.connect(serial, ui.log, {
     // quick: with USB debugging off the tablet never answers at all; on, it answers or asks "Allow?"
     // within a second or two. So 15 s of silence means off (it was 100 s).
-    timeoutMs: quick ? 20000 : 10 * 60000, firstTryMs: quick ? 15000 : 45000,
+    // Not the last round: one retry, then USB debugging off and on.
+    timeoutMs: quick ? 20000 : last ? 10 * 60000 : 100000, firstTryMs: quick ? 15000 : 45000,
     onPrompt: () => { answer(); },
     // The first try often runs out while the keys are still answering (twice in two full runs, both
     // allowed on the retry a few seconds later): ask the person only when a retry has run out too.
     onNoAnswer: () => {
       if (quick && !asked) return;
       if (++noAnswers < 2) { ui.log("   no answer yet: asking again"); return; }
+      if (!last) return;
       ui.stuck("On the tablet: tick \u201cAlways allow from this computer\u201d and tap Allow. No such question on the tablet? Unplug it and plug it back in.");
     },
   }).then((t) => (tablet = t), (e) => (err = e));
   await pending;
   ui.replugDone();
-  if (err) throw err;
-  return tablet;
+  return { tablet, err, asked };
 }
