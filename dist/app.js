@@ -6462,15 +6462,28 @@ var Setup = class {
   // ---- 2. bloatware --------------------------------------------------------------------------
   async removeBloat() {
     const have = await this.packages();
-    let n = 0;
+    let removed = 0, kept = 0, failed = 0;
     for (const p of BLOAT) {
       if (!have.has(p)) continue;
-      if (/Success/.test(await this.sh(`pm uninstall -k --user 0 ${p}`).catch(() => ""))) {
-        n++;
-        this.ui.log(`   - ${p}`);
+      const choice = await this.ui.choose(
+        `Remove this app from the tablet?\n${p}`,
+        [["keep", "Keep app"], ["remove", "Uninstall app"]]
+      );
+      if (choice !== "remove") {
+        kept++;
+        this.ui.log(`   kept: ${p}`);
+        continue;
+      }
+      const result = await this.sh(`pm uninstall -k --user 0 ${p}`).catch(() => "");
+      if (/Success/.test(result)) {
+        removed++;
+        this.ui.log(`   removed: ${p}`);
+      } else {
+        failed++;
+        this.ui.warn(`couldn't remove ${p}${result ? ` (${result.trim()})` : ""}`);
       }
     }
-    this.ui.ok(`${n} apps removed`);
+    this.ui.ok(`bloatware choices complete: ${removed} removed, ${kept} kept, ${failed} failed`);
   }
   // Install an app over adb without Google Play Protect stopping it. Once the tablet is online, Play
   // Protect can ask "Send app for a security check?" for an app from outside the Play Store, and the
@@ -7245,7 +7258,7 @@ function makeCard(serial, name) {
   card.choose = (question, options) => new Promise((resolve) => {
     const box = q2("choice");
     box.hidden = false;
-    box.innerHTML = `<p>${esc(question)}</p>` + options.map(([k, t], i) => `<button data-k="${k}" class="${i ? "secondary" : ""}">${esc(t)}</button>`).join("");
+    box.innerHTML = `<p>${esc(question).replace(/\n/g, "<br>")}</p>` + options.map(([k, t], i) => `<button data-k="${k}" class="${i ? "secondary" : ""}">${esc(t)}</button>`).join("");
     box.querySelectorAll("button").forEach((b) => b.onclick = () => {
       box.hidden = true;
       box.innerHTML = "";
@@ -7253,6 +7266,8 @@ function makeCard(serial, name) {
       resolve(b.dataset.k);
     });
   });
+  // Setup steps use the same per-tablet choice UI as the initial setup flow.
+  ui.choose = card.choose;
   return card;
 }
 window.addEventListener("beforeunload", (e) => {

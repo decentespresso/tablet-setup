@@ -70,9 +70,11 @@ function makeCard(serial, name) {
   // Ask the person running the page; resolves with the chosen key.
   card.choose = (question, options) => new Promise((resolve) => {
     const box = q("choice"); box.hidden = false;
-    box.innerHTML = `<p>${esc(question)}</p>` + options.map(([k, t], i) => `<button data-k="${k}" class="${i ? "secondary" : ""}">${esc(t)}</button>`).join("");
+    box.innerHTML = `<p>${esc(question).replace(/\n/g, "<br>")}</p>` + options.map(([k, t], i) => `<button data-k="${k}" class="${i ? "secondary" : ""}">${esc(t)}</button>`).join("");
     box.querySelectorAll("button").forEach((b) => (b.onclick = () => { box.hidden = true; box.innerHTML = ""; ui.log(`   chose: ${b.textContent}`); resolve(b.dataset.k); }));
   });
+  // Setup steps use the same per-tablet choice UI as the initial setup flow.
+  ui.choose = card.choose;
   return card;
 }
 

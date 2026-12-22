@@ -414,12 +414,36 @@ export class Setup {
 
   // ---- 2. bloatware --------------------------------------------------------------------------
   async removeBloat() {
-    const have = await this.packages(); let n = 0;
+    const have = await this.packages();
+    let removed = 0, kept = 0, failed = 0;
+
     for (const p of BLOAT) {
       if (!have.has(p)) continue;
-      if (/Success/.test(await this.sh(`pm uninstall -k --user 0 ${p}`).catch(() => ""))) { n++; this.ui.log(`   - ${p}`); }
+
+      // Never remove an app without an explicit decision from the person setting up the tablet.
+      // Keeping the app is the safe path.
+      const choice = await this.ui.choose(
+        `Remove this app from the tablet?\n${p}`,
+        [["keep", "Keep app"], ["remove", "Uninstall app"]]
+      );
+
+      if (choice !== "remove") {
+        kept++;
+        this.ui.log(`   kept: ${p}`);
+        continue;
+      }
+
+      const result = await this.sh(`pm uninstall -k --user 0 ${p}`).catch(() => "");
+      if (/Success/.test(result)) {
+        removed++;
+        this.ui.log(`   removed: ${p}`);
+      } else {
+        failed++;
+        this.ui.warn(`couldn't remove ${p}${result ? ` (${result.trim()})` : ""}`);
+      }
     }
-    this.ui.ok(`${n} apps removed`);
+
+    this.ui.ok(`bloatware choices complete: ${removed} removed, ${kept} kept, ${failed} failed`);
   }
 
   // Install an app over adb without Google Play Protect stopping it. Once the tablet is online, Play
