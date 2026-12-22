@@ -479,13 +479,7 @@ export class Setup {
     await this.put("global", "stay_on_while_plugged_in", 3); await this.check("global", "stay_on_while_plugged_in", 3, "screen stays on while charging");
     await this.run_("locksettings set-disabled true");
     (await this.sh("locksettings get-disabled").catch(() => "")).trim() === "true" ? this.ui.ok("no lock screen") : this.ui.warn("lock screen still on");
-    // Side button long press: power-off menu instead of Gemini (the values Settings writes).
-    await this.put("global", "function_key_config_longpress_type", 1);
-    await this.put("global", "function_key_config_longpress_selected_item", "long_press_power_off");
-    await this.put("global", "function_key_config_longpress_value", "globalAction/globalAction");
-    await this.put("global", "function_key_config_longpress_intent", '{"intentUri":"intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;component=globalAction/globalAction;end","type":0}');
-    await this.put("global", "power_button_long_press", 1);
-    await this.check("global", "power_button_long_press", 1, "side button long press opens the power-off menu");
+    await this.sideButtonPowerMenu();
     // dim for the rest of the setup; 100% comes in the last step (at 100% a full run took a tablet on
     // a laptop's USB port from 57% to 22%, 2026-12-21)
     await this.put("system", "screen_brightness_mode", 0); await this.put("system", "screen_brightness", DIM);
@@ -548,6 +542,42 @@ export class Setup {
       await sleep(3000);
     }
     return false;
+  }
+
+  // Side button long press: the power-off menu instead of Gemini. Writing the values Settings writes
+  // is not enough: Samsung's KeyCustomizationInfoManager keeps its own copy and puts it back at every
+  // start (power_button_long_press back to 103, "digital assistant", which was removed: holding the
+  // button did nothing; factory-EZK3 SM-X210s, 2026-12-22). Choosing it on Settings' own page updates
+  // that copy too: pick Digital assistant, then Power off menu, and read the page back.
+  async sideButtonPowerMenu() {
+    const page = async () => {
+      const nodes = all(await dump(this.t));
+      const radios = nodes.filter((n) => attr(n, "class") === "android.widget.RadioButton");
+      const radioFor = (text) => {
+        const t = nodes.find((n) => attr(n, "text") === text); if (!t) return null;
+        const y = centre(t)[1];
+        return [...radios].sort((a, b) => Math.abs(centre(a)[1] - y) - Math.abs(centre(b)[1] - y))[0] || null;
+      };
+      return { assistant: radioFor("Digital assistant"), off: radioFor("Power off menu") };
+    };
+    let done = false;
+    for (let i = 0; i < 3 && !done; i++) {
+      try {
+        await this.run_("input keyevent WAKEUP"); await this.run_("input keyevent BACK"); await sleep(800);
+        await this.run_("input keyevent HOME"); await sleep(1000);
+        await this.run_("am start -a com.samsung.android.intent.action.SIDE_KEY_LONG_PRESS_SETTINGS");
+        await sleep(3000);
+        const { assistant, off } = await page();
+        if (!assistant || !off) continue;
+        await tap(this.t, ...centre(assistant)); await sleep(2000);
+        await tap(this.t, ...centre(off)); await sleep(2000);
+        done = attr((await page()).off || { getAttribute: () => "" }, "checked") === "true";
+      } catch (e) { this.ui.log(`   side button page: ${e.message}`); }
+    }
+    await this.run_("input keyevent HOME");
+    done && (await this.get("global", "power_button_long_press")) === "1"
+      ? this.ui.ok("side button long press opens the power-off menu")
+      : this.ui.warn("side button long press: couldn't choose the power-off menu (Settings > Advanced features > Side button)");
   }
 
   async tapId(rid) {
