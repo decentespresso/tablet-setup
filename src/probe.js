@@ -46,6 +46,10 @@ export function buildKey(build) {
 }
 
 // MTP GetDeviceInfo over WebUSB. Returns {manufacturer, model, firmware, mtpSerial} or null.
+// Every MTP transfer gets a time limit: WebUSB has none, and a read the tablet never answers (its
+// response container, once) left the page waiting for ever right after "USB keyboard and mouse
+// connected" (three cards, 2026-12-22, Linux).
+const limit = (ms, p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("no answer over MTP")), ms))]);
 export async function mtpInfo(dev) {
   const iface = dev.configuration?.interfaces.find((i) => i.alternate.interfaceClass === 6);
   if (!iface) return null;
@@ -55,13 +59,13 @@ export async function mtpInfo(dev) {
   if (!epIn || !epOut) return null;
   if (!dev.opened) await dev.open();
   try {
-    await dev.claimInterface(iface.interfaceNumber);
+    await limit(5000, dev.claimInterface(iface.interfaceNumber));
     const cmd = new DataView(new ArrayBuffer(12));
     cmd.setUint32(0, 12, true); cmd.setUint16(4, 1, true); cmd.setUint16(6, 0x1001, true); cmd.setUint32(8, 1, true);
-    await dev.transferOut(epOut, cmd.buffer);
+    await limit(5000, dev.transferOut(epOut, cmd.buffer));
     let buf = new Uint8Array(0);
     for (let i = 0; i < 8; i++) {
-      const r = await dev.transferIn(epIn, 16384);
+      const r = await limit(5000, dev.transferIn(epIn, 16384));
       const b = new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
       const n = new Uint8Array(buf.length + b.length); n.set(buf); n.set(b, buf.length); buf = n;
       if (buf.length >= 12 && buf.length >= new DataView(buf.buffer).getUint32(0, true)) break;
@@ -75,13 +79,13 @@ export async function mtpInfo(dev) {
     const arr = () => { const n = u32(); o += 2 * n; };
     u16(); u32(); u16(); str(); u16(); arr(); arr(); arr(); arr(); arr();
     const info = { manufacturer: str(), model: str(), firmware: str(), mtpSerial: str() };
-    try { await dev.transferIn(epIn, 512); } catch {}       // the response container
+    try { await limit(2000, dev.transferIn(epIn, 512)); } catch {}       // the response container
     return info;
   } catch (e) {
     mtpInfo.lastError = e.message || String(e);
     return null;
   } finally {
-    try { await dev.releaseInterface(iface.interfaceNumber); } catch {}
+    try { await limit(3000, dev.releaseInterface(iface.interfaceNumber)); } catch {}
   }
 }
 

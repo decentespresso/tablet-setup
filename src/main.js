@@ -324,7 +324,9 @@ async function setUp(d, card, from) {
       }
       if (variant !== "oneui8") ui.log(`   setup screens: ${variant === "oneui6" ? "One UI 6 (Android 14)" : variant}`);
       const clicks = clickSteps(pad, ui, variant);
-      let ci = clicks.findIndex(([k]) => k === from); if (ci < 0) ci = 0;
+      // From an adb step ("s:..."): the tablet is past its setup screens, so none are clicked; adb is
+      // connected below (it asks "Allow USB debugging?" again, or turns USB debugging on again).
+      let ci = from?.startsWith("s:") ? clicks.length : clicks.findIndex(([k]) => k === from); if (ci < 0) ci = 0;
       for (const [, title, fn] of clicks.slice(ci)) { ui.say(title); await fn(); }
       ui.say("Connecting adb");
       const step = (key) => clicks.find(([k]) => k === key)[2];

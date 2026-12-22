@@ -9,7 +9,14 @@ const LAST_LEFT_ROW = [220, 1040];
 // SOFTWARE_INFO: with About tablet scrolled to the bottom (its rows above move: tablet name, phone
 // rows). USB_DEBUG_ROW: 800 hits the row on Android 16 (centre ~815) and Android 15 (~770).
 const SOFTWARE_INFO = [1044, 700], BUILD_NUMBER = [989, 675];
-const STAY_AWAKE = [1786, 668], DEV_SCROLL = 14, USB_DEBUG_ROW = [1004, 800];
+const STAY_AWAKE = [1786, 668], DEV_SCROLL = 14, USB_DEBUG_ROW = [1004, 775];
+// Settings search, for Build number: the rows of About tablet differ between tablets (the OEM ones
+// have a Samsung Care+ row at the bottom, so a click for Software information opened that instead,
+// 2026-12-22), but a search for "build number" always has one result, in the same place.
+// SEARCH: the magnifier of a freshly opened Settings (title still large). KBD_DENY: "Permissions for
+// Samsung Keyboard" (Link to Contacts), asked the first time anything is typed: Deny. An empty spot
+// when it isn't asked. FIRST_RESULT: the one result. Measured with a camera on two OEM SM-X210s.
+const SEARCH = [700, 375], KBD_DENY = [780, 1029], FIRST_RESULT = [1000, 330];
 // The "Allow development settings?" and "Allow USB debugging?" pop-ups sit next to the row, in a
 // different place on each Android version: Tab Tab Enter is OK on both (Tab: Cancel, Tab: OK).
 
@@ -18,7 +25,20 @@ export function steps(p, ui, variant = "oneui8") {
   const wait = async (s, why) => { if (why) ui.log(`  waiting ${s}s ${why}`); await sleep(s * 1000); };
   // The screen goes dark after a minute without keys (the USB waits send none), and then the first
   // key only wakes it: two wake taps first, so the step's first key isn't lost (2026-12-19).
-  const wakeUp = async () => { await p.do(() => p.wake()); await sleep(800); await p.do(() => p.wake()); await sleep(1500); };
+  // Then past the "Swipe to open" lock screen (and Home, in case the swipe opened the app list).
+  const wakeUp = async () => {
+    await p.do(() => p.wake()); await sleep(800); await p.do(() => p.wake()); await sleep(1500);
+    await p.swipeUp(); await p.keys("home"); await sleep(1500);
+  };
+  // Settings on its main list, whatever an earlier try left open: Settings reopens on its last page
+  // (About tablet, or a question box), where the clicks below land on the wrong rows (three tablets,
+  // 2026-12-22). Back out of it completely, then open it again.
+  const freshSettings = async () => {
+    await p.keys("meta+i"); await wait(4);
+    for (let i = 0; i < 6; i++) { await p.keys("back"); await sleep(700); }
+    await p.keys("home"); await wait(2);
+    await p.keys("meta+i"); await wait(5, "for Settings");
+  };
   // The wizard is answered with keys, not clicks: keys don't depend on where a button is drawn, and
   // they work in any language. "up*40" = Up 40 times. Worked out 2026-12-18 on an SM-X210 erased on
   // Android 16, X210XXSEEZK3 (it came up in Traditional Chinese), and from German. Two things to know: on the
@@ -47,6 +67,9 @@ export function steps(p, ui, variant = "oneui8") {
       // language list picked the wrong language. Start only once it has stayed quick for a minute.
       ui.log("   waiting until the tablet has taken keys quickly for a minute");
       await p.responsive({ need: 60, gap: 1000, maxMs: 30 * 60000 });
+      // Back twice: out of the hidden QR-code scanner that taps on Welcome open (it held a tablet for a
+      // whole run, 2026-12-22), or back from a later page. On Welcome itself Back does nothing.
+      await k("back"); await wait(2); await k("back"); await wait(2);
       // A click on an empty spot (above "Welcome") puts Android in touch mode, which clears the
       // keyboard focus: the keys below assume a fresh screen, and someone may have tapped around
       // (once the focus was left on Accessibility and every later key landed one place off).
@@ -106,17 +129,18 @@ export function steps(p, ui, variant = "oneui8") {
     }],
     ["settings", "Settings: About tablet > Software information > Build number x8", async () => {
       await wakeUp();
-      await p.keys("meta+i"); await wait(5, "for Settings");
+      await freshSettings();
       await p.click(PANE_GAP); await wait(2);            // closes the "Show multiple apps together" hint
-      await p.wheel(LEFT_PANE, -40); await wait(3);      // left list to the bottom: its last rows sit still
-      await p.click(LAST_LEFT_ROW); await wait(3);       // About tablet
-      await p.wheel(RIGHT_PANE, -40); await wait(3);     // About tablet to the bottom
-      await p.click(SOFTWARE_INFO); await wait(3);
+      await p.click(SEARCH); await wait(3);
+      await k("b u i l d space n u m b e r"); await wait(4);
+      await p.click(KBD_DENY); await wait(2);
+      await p.click(FIRST_RESULT); await wait(4);        // About tablet > Software information
       await p.click(BUILD_NUMBER, { times: 8, gap: 450 }); await wait(2);
       await k("tab tab enter"); await wait(3);           // "Allow development settings?": OK
     }],
     ["usb_debugging", "Developer options: Stay awake on, USB debugging on", async () => {
       await wakeUp();
+      await freshSettings();
       await p.wheel(LEFT_PANE, -40); await wait(3);      // Developer options is now the last row
       await p.click(LAST_LEFT_ROW); await wait(4);
       await p.click(STAY_AWAKE); await wait(2);
@@ -215,7 +239,7 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
     }],
     ["settings", "Settings: About tablet > Software information > Build number x8", async () => {
       await wakeUp();
-      await p.keys("meta+i"); await wait(5, "for Settings");
+      await freshSettings();
       await p.click(PANE_GAP); await wait(2);
       await p.wheel(LEFT_PANE, -40); await wait(3);
       await p.click(LAST_LEFT_ROW); await wait(3);       // About tablet
@@ -225,6 +249,7 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
     }],
     ["usb_debugging", "Developer options: Stay awake on, USB debugging on", async () => {
       await wakeUp();
+      await freshSettings();
       await p.wheel(LEFT_PANE, -40); await wait(3);
       await p.click(LAST_LEFT_ROW); await wait(4);       // Developer options
       await p.click(P.stayAwake); await wait(2);
@@ -254,6 +279,9 @@ export async function connectAndAllow(p, serial, ui, { quick = false, redo = nul
   // this computer", Space ticks it, Tab = Cancel, Tab = Allow, Enter. Tried 2026-12-18 over Decaid and
   // on the home screen (SM-X210, Android 16): allowed both times, and remembered.
   await p.do(() => p.wake()); await sleep(800); await p.do(() => p.wake()); await sleep(1500);
+  // Past the lock screen, but not before the setup screens (quick): there a few taps on Welcome open
+  // a hidden QR-code scanner, and every key after that went nowhere (2026-12-22, camera).
+  if (!quick) await p.swipeUp();
   await p.keys("home"); await sleep(1500);
   // The clicks that turn USB debugging on were measured on one Samsung software version; on another
   // they can miss. Then the tablet never offers adb: say so at once and wait for the person to turn
@@ -286,6 +314,12 @@ export async function connectAndAllow(p, serial, ui, { quick = false, redo = nul
     await sleep(2500);
     if (tablet || err || n !== asked) return;
     ui.log("  allowing USB debugging for this browser");
+    // The screen may have gone dark while adb waited: then the first key only wakes it, and every key
+    // after it lands one place off (Tab Space Tab Tab Enter pressed Cancel). Wake it first.
+    await p.do(() => p.wake()).catch(() => {}); await sleep(800); await p.do(() => p.wake()).catch(() => {}); await sleep(1200);
+    // and the question isn't shown at all on the lock screen: swipe past it (the swipe misses the box)
+    if (!quick) await p.swipeUp().catch(() => {});
+    if (tablet || err || n !== asked) return;
     if (variant === "oneui6") {
       await p.click(ONEUI6.allowAlways).catch((e) => ui.log("  click failed: " + e.message)); await sleep(600);
       await p.click(ONEUI6.allow).catch((e) => ui.log("  click failed: " + e.message));

@@ -526,12 +526,13 @@ export class Setup {
       this.ui.log("   (Chrome's first-run screens are slow: restarting Chrome)");
       await this.run_("am force-stop com.android.chrome"); await sleep(2000);
     }
-    this.ui.warn("Chrome's first-run screens didn't finish: open Chrome once, choose 'Use without an account'");
+    this.ui.warn("Chrome's first-run screens didn't finish: open Chrome once, choose 'Stay signed out' (or 'Use without an account')");
     await this.run_("input keyevent HOME");
   }
 
   async chromeFirstRun() {
-    const ANSWERS = ["Use without an account", "No thanks", "No, thanks", "Got it", "Google", "Set as default", "Continue", "More"];
+    // "Stay signed out": Chrome 14x (factory EZK3 tablets, 2026-12-22); "Use without an account" before it.
+    const ANSWERS = ["Use without an account", "Stay signed out", "No thanks", "No, thanks", "Got it", "Google", "Set as default", "Continue", "More"];
     const DONE = ["Customize and control Google Chrome", "Signed out. Opens options to sign in."];
     await this.run_("monkey -p com.android.chrome -c android.intent.category.LAUNCHER 1"); await sleep(5000);
     for (let i = 0; i < 30; i++) {
@@ -731,6 +732,18 @@ export class Setup {
     left.length ? this.ui.warn(`automatic OS updates still on (${left.join(", ")})`) : this.ui.ok(`automatic OS updates off (frozen on ${(await this.sh("getprop ro.build.display.id")).trim()})`);
   }
 
+  // What the screen really shows, not only the setting: Decaid turns auto-rotate back on as it starts
+  // (2026-12-21), and a tablet lying flat can then turn to portrait. Run after Decaid is open.
+  async checkLandscape() {
+    await sleep(5000);
+    if ((await this.get("system", "accelerometer_rotation")) === "1") this.ui.log("   auto-rotate was on again after Decaid started: turning it off");
+    await this.lockLandscape(); await sleep(3000);
+    const cur = (await this.sh("dumpsys window displays").catch(() => "")).match(/cur=(\d+)x(\d+)/);
+    if (!cur) this.ui.warn("couldn't read which way the screen is turned: check it shows landscape");
+    else if (+cur[1] > +cur[2]) this.ui.ok(`screen shows landscape (${cur[1]}x${cur[2]})`);
+    else this.ui.warn(`the screen shows portrait (${cur[1]}x${cur[2]}): hold the tablet sideways, then Settings > Display, turn Auto rotate off`);
+  }
+
   async lockLandscape() { await this.put("system", "accelerometer_rotation", 0); await this.put("system", "user_rotation", 1); }
 
   async release() {
@@ -905,6 +918,7 @@ export class Setup {
       : this.ui.warn(`the tablet's language is ${locale || "unknown"}, not English (United States): Settings > General management > Language, add English (United States) and drag it to the top`);
     const pkg = this.decaidPkg || "net.tadel.reaprime";
     /Events injected/.test(await this.sh(`monkey -p ${pkg} -c android.intent.category.LAUNCHER 1 2>&1`).catch(() => "")) ? this.ui.ok("Decaid launched: check it opens") : this.ui.warn("Decaid didn't launch");
+    await this.checkLandscape();
     if (this.o.videos) await this.playVideos();
   }
 

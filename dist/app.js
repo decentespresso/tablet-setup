@@ -250,6 +250,24 @@ var Pad = class {
       await sleep(gap);
     }
   }
+  // Swipe up with the mouse (button held): past the "Swipe to open" lock screen, which comes back
+  // each time the screen goes dark. Android doesn't show "Allow USB debugging?" over it (seen with a
+  // camera on factory-EZK3 SM-X210s, 2026-12-22). Done near the left edge, clear of any question box.
+  // On an unlocked home screen the same swipe opens the app list: press Home after it.
+  async swipeUp(x = 300, y = 1e3) {
+    await this.goto(x, y);
+    await this.do(async () => {
+      await this.rel(1, 0, 0);
+      await sleep(50);
+      for (let i = 0; i < 30; i++) {
+        await this.rel(1, 0, -12);
+        await sleep(10);
+      }
+      await sleep(50);
+      await this.rel(0, 0, 0);
+    });
+    await sleep(1200);
+  }
   async wheel(xy, clicks) {
     await this.goto(...xy);
     for (let i = 0; i < Math.abs(clicks); i++) {
@@ -5281,11 +5299,13 @@ var LEFT_PANE = [220, 640];
 var RIGHT_PANE = [1300, 700];
 var PANE_GAP = [800, 300];
 var LAST_LEFT_ROW = [220, 1040];
-var SOFTWARE_INFO = [1044, 700];
 var BUILD_NUMBER = [989, 675];
 var STAY_AWAKE = [1786, 668];
 var DEV_SCROLL = 14;
-var USB_DEBUG_ROW = [1004, 800];
+var USB_DEBUG_ROW = [1004, 775];
+var SEARCH = [700, 375];
+var KBD_DENY = [780, 1029];
+var FIRST_RESULT = [1e3, 330];
 function steps(p, ui, variant = "oneui8") {
   const wait = async (s, why) => {
     if (why) ui.log(`  waiting ${s}s ${why}`);
@@ -5296,6 +5316,21 @@ function steps(p, ui, variant = "oneui8") {
     await sleep(800);
     await p.do(() => p.wake());
     await sleep(1500);
+    await p.swipeUp();
+    await p.keys("home");
+    await sleep(1500);
+  };
+  const freshSettings2 = async () => {
+    await p.keys("meta+i");
+    await wait(4);
+    for (let i = 0; i < 6; i++) {
+      await p.keys("back");
+      await sleep(700);
+    }
+    await p.keys("home");
+    await wait(2);
+    await p.keys("meta+i");
+    await wait(5, "for Settings");
   };
   const SLOW = 300;
   const k = async (spec) => {
@@ -5312,6 +5347,10 @@ function steps(p, ui, variant = "oneui8") {
     ["welcome", "First page: language English (United States), then Start", async () => {
       ui.log("   waiting until the tablet has taken keys quickly for a minute");
       await p.responsive({ need: 60, gap: 1e3, maxMs: 30 * 6e4 });
+      await k("back");
+      await wait(2);
+      await k("back");
+      await wait(2);
       await p.click([960, 120]);
       await wait(1);
       await k("tab enter");
@@ -5386,18 +5425,17 @@ function steps(p, ui, variant = "oneui8") {
     }],
     ["settings", "Settings: About tablet > Software information > Build number x8", async () => {
       await wakeUp();
-      await p.keys("meta+i");
-      await wait(5, "for Settings");
+      await freshSettings2();
       await p.click(PANE_GAP);
       await wait(2);
-      await p.wheel(LEFT_PANE, -40);
+      await p.click(SEARCH);
       await wait(3);
-      await p.click(LAST_LEFT_ROW);
-      await wait(3);
-      await p.wheel(RIGHT_PANE, -40);
-      await wait(3);
-      await p.click(SOFTWARE_INFO);
-      await wait(3);
+      await k("b u i l d space n u m b e r");
+      await wait(4);
+      await p.click(KBD_DENY);
+      await wait(2);
+      await p.click(FIRST_RESULT);
+      await wait(4);
       await p.click(BUILD_NUMBER, { times: 8, gap: 450 });
       await wait(2);
       await k("tab tab enter");
@@ -5405,6 +5443,7 @@ function steps(p, ui, variant = "oneui8") {
     }],
     ["usb_debugging", "Developer options: Stay awake on, USB debugging on", async () => {
       await wakeUp();
+      await freshSettings2();
       await p.wheel(LEFT_PANE, -40);
       await wait(3);
       await p.click(LAST_LEFT_ROW);
@@ -5525,8 +5564,7 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
     }],
     ["settings", "Settings: About tablet > Software information > Build number x8", async () => {
       await wakeUp();
-      await p.keys("meta+i");
-      await wait(5, "for Settings");
+      await freshSettings();
       await p.click(PANE_GAP);
       await wait(2);
       await p.wheel(LEFT_PANE, -40);
@@ -5542,6 +5580,7 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
     }],
     ["usb_debugging", "Developer options: Stay awake on, USB debugging on", async () => {
       await wakeUp();
+      await freshSettings();
       await p.wheel(LEFT_PANE, -40);
       await wait(3);
       await p.click(LAST_LEFT_ROW);
@@ -5570,6 +5609,7 @@ async function connectAndAllow(p, serial, ui, { quick = false, redo = null, vari
   await sleep(800);
   await p.do(() => p.wake());
   await sleep(1500);
+  if (!quick) await p.swipeUp();
   await p.keys("home");
   await sleep(1500);
   const adbOn = async () => !!await findAdbDevice(serial).catch(() => null);
@@ -5598,6 +5638,15 @@ async function connectAndAllow(p, serial, ui, { quick = false, redo = null, vari
     await sleep(2500);
     if (tablet || err || n !== asked) return;
     ui.log("  allowing USB debugging for this browser");
+    await p.do(() => p.wake()).catch(() => {
+    });
+    await sleep(800);
+    await p.do(() => p.wake()).catch(() => {
+    });
+    await sleep(1200);
+    if (!quick) await p.swipeUp().catch(() => {
+    });
+    if (tablet || err || n !== asked) return;
     if (variant === "oneui6") {
       await p.click(ONEUI6.allowAlways).catch((e) => ui.log("  click failed: " + e.message));
       await sleep(600);
@@ -5659,6 +5708,7 @@ function buildKey(build) {
   const year = m[3] < "S" ? String.fromCharCode(m[3].charCodeAt(0) + 26) : m[3];
   return m[1] + m[2] + year + m[4] + m[5];
 }
+var limit = (ms, p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("no answer over MTP")), ms))]);
 async function mtpInfo(dev2) {
   const iface = dev2.configuration?.interfaces.find((i) => i.alternate.interfaceClass === 6);
   if (!iface) return null;
@@ -5668,16 +5718,16 @@ async function mtpInfo(dev2) {
   if (!epIn || !epOut) return null;
   if (!dev2.opened) await dev2.open();
   try {
-    await dev2.claimInterface(iface.interfaceNumber);
+    await limit(5e3, dev2.claimInterface(iface.interfaceNumber));
     const cmd = new DataView(new ArrayBuffer(12));
     cmd.setUint32(0, 12, true);
     cmd.setUint16(4, 1, true);
     cmd.setUint16(6, 4097, true);
     cmd.setUint32(8, 1, true);
-    await dev2.transferOut(epOut, cmd.buffer);
+    await limit(5e3, dev2.transferOut(epOut, cmd.buffer));
     let buf = new Uint8Array(0);
     for (let i = 0; i < 8; i++) {
-      const r = await dev2.transferIn(epIn, 16384);
+      const r = await limit(5e3, dev2.transferIn(epIn, 16384));
       const b = new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
       const n = new Uint8Array(buf.length + b.length);
       n.set(buf);
@@ -5724,7 +5774,7 @@ async function mtpInfo(dev2) {
     arr();
     const info = { manufacturer: str(), model: str(), firmware: str(), mtpSerial: str() };
     try {
-      await dev2.transferIn(epIn, 512);
+      await limit(2e3, dev2.transferIn(epIn, 512));
     } catch {
     }
     return info;
@@ -5733,7 +5783,7 @@ async function mtpInfo(dev2) {
     return null;
   } finally {
     try {
-      await dev2.releaseInterface(iface.interfaceNumber);
+      await limit(3e3, dev2.releaseInterface(iface.interfaceNumber));
     } catch {
     }
   }
@@ -6481,11 +6531,11 @@ var Setup = class {
       await this.run_("am force-stop com.android.chrome");
       await sleep(2e3);
     }
-    this.ui.warn("Chrome's first-run screens didn't finish: open Chrome once, choose 'Use without an account'");
+    this.ui.warn("Chrome's first-run screens didn't finish: open Chrome once, choose 'Stay signed out' (or 'Use without an account')");
     await this.run_("input keyevent HOME");
   }
   async chromeFirstRun() {
-    const ANSWERS = ["Use without an account", "No thanks", "No, thanks", "Got it", "Google", "Set as default", "Continue", "More"];
+    const ANSWERS = ["Use without an account", "Stay signed out", "No thanks", "No, thanks", "Got it", "Google", "Set as default", "Continue", "More"];
     const DONE = ["Customize and control Google Chrome", "Signed out. Opens options to sign in."];
     await this.run_("monkey -p com.android.chrome -c android.intent.category.LAUNCHER 1");
     await sleep(5e3);
@@ -6754,6 +6804,18 @@ var Setup = class {
     const left = apps.filter((a) => !off.has(a));
     left.length ? this.ui.warn(`automatic OS updates still on (${left.join(", ")})`) : this.ui.ok(`automatic OS updates off (frozen on ${(await this.sh("getprop ro.build.display.id")).trim()})`);
   }
+  // What the screen really shows, not only the setting: Decaid turns auto-rotate back on as it starts
+  // (2026-12-21), and a tablet lying flat can then turn to portrait. Run after Decaid is open.
+  async checkLandscape() {
+    await sleep(5e3);
+    if (await this.get("system", "accelerometer_rotation") === "1") this.ui.log("   auto-rotate was on again after Decaid started: turning it off");
+    await this.lockLandscape();
+    await sleep(3e3);
+    const cur = (await this.sh("dumpsys window displays").catch(() => "")).match(/cur=(\d+)x(\d+)/);
+    if (!cur) this.ui.warn("couldn't read which way the screen is turned: check it shows landscape");
+    else if (+cur[1] > +cur[2]) this.ui.ok(`screen shows landscape (${cur[1]}x${cur[2]})`);
+    else this.ui.warn(`the screen shows portrait (${cur[1]}x${cur[2]}): hold the tablet sideways, then Settings > Display, turn Auto rotate off`);
+  }
   async lockLandscape() {
     await this.put("system", "accelerometer_rotation", 0);
     await this.put("system", "user_rotation", 1);
@@ -6963,6 +7025,7 @@ var Setup = class {
     /^en[-_]US/i.test(locale) ? this.ui.ok("language: English (United States)") : this.ui.warn(`the tablet's language is ${locale || "unknown"}, not English (United States): Settings > General management > Language, add English (United States) and drag it to the top`);
     const pkg = this.decaidPkg || "net.tadel.reaprime";
     /Events injected/.test(await this.sh(`monkey -p ${pkg} -c android.intent.category.LAUNCHER 1 2>&1`).catch(() => "")) ? this.ui.ok("Decaid launched: check it opens") : this.ui.warn("Decaid didn't launch");
+    await this.checkLandscape();
     if (this.o.videos) await this.playVideos();
   }
   // The sound tells whoever is nearby that the tablet is ready: ready.html (next to this page) plays
@@ -7384,7 +7447,7 @@ async function setUp(d, card, from) {
       }
       if (variant !== "oneui8") ui.log(`   setup screens: ${variant === "oneui6" ? "One UI 6 (Android 14)" : variant}`);
       const clicks = steps(pad, ui, variant);
-      let ci = clicks.findIndex(([k]) => k === from);
+      let ci = from?.startsWith("s:") ? clicks.length : clicks.findIndex(([k]) => k === from);
       if (ci < 0) ci = 0;
       for (const [, title, fn] of clicks.slice(ci)) {
         ui.say(title);
