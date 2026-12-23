@@ -6057,7 +6057,7 @@ async function fetchDecaid(base, log) {
   log(`Decaid ready (${(apk.length / 1048576).toFixed(1)} MB, checksum ok)`);
   return apk;
 }
-var VIDEOS = "https://decentespresso.github.io/tablet-setup/ready.html";
+var END_PAGE = "https://decentespresso.github.io/tablet-setup/ready.html";
 var Setup = class {
   // t: Tablet; ui: {log, ok, warn, say}; opts: {decaid: bytes, helpApk: bytes, wifi: {ssid, pass},
   // skipOs, forgetWifi}
@@ -6573,8 +6573,14 @@ var Setup = class {
   }
   // ---- 5. Settings ---------------------------------------------------------------------------
   async settings() {
-    await this.run_("cmd role add-role-holder android.app.role.BROWSER com.android.chrome");
-    (await this.sh("cmd role get-role-holders android.app.role.BROWSER").catch(() => "")).trim() === "com.android.chrome" ? this.ui.ok("Chrome is the default browser") : this.ui.warn("set Chrome as default browser by hand");
+    let holder = "";
+    for (let i = 0; i < 10; i++) {
+      await this.run_("cmd role add-role-holder android.app.role.BROWSER com.android.chrome");
+      holder = (await this.sh("cmd role get-role-holders android.app.role.BROWSER").catch((e) => "error: " + e.message)).trim();
+      if (holder === "com.android.chrome") break;
+      await sleep(2e3);
+    }
+    holder === "com.android.chrome" ? this.ui.ok("Chrome is the default browser") : this.ui.warn(`set Chrome as default browser by hand: Settings > Apps > Choose default apps > Browser app (the default is ${holder || "none"})`);
     (await this.packages()).has("com.samsung.android.homemode") ? this.ui.warn("Daily Board still installed") : this.ui.ok("Daily Board off");
     await this.put("system", "screen_off_timeout", SCREEN_TIMEOUT_MS);
     await this.check("system", "screen_off_timeout", SCREEN_TIMEOUT_MS, `screen turns off after ${SCREEN_TIMEOUT_MS / 6e4} min idle (on battery)`);
@@ -7166,35 +7172,40 @@ var Setup = class {
     const pkg = this.decaidPkg || "net.tadel.reaprime";
     /Events injected/.test(await this.sh(`monkey -p ${pkg} -c android.intent.category.LAUNCHER 1 2>&1`).catch(() => "")) ? this.ui.ok("Decaid launched: check it opens") : this.ui.warn("Decaid didn't launch");
     await this.checkLandscape();
-    if (this.o.videos) await this.playVideos();
+    if (this.o.endPage !== false) await this.endPage();
   }
-  // The sound tells whoever is nearby that the tablet is ready: ready.html (next to this page) plays
-  // Decent's videos from decentespresso.com, one after another. Chrome only plays sound after a tap,
-  // so the video starts muted and the page taps the screen. (Not YouTube: the YouTube app is removed
-  // with the bloatware, and in Chrome its playlist link alone shows "YouTube is not currently
-  // available on this device", 2026-12-21.)
-  async playVideos() {
+  // The end page on the tablet (ready.html, published with this page): a green page and a rising
+  // chime when it's ready; a red page listing the ! lines and a low buzz when something needs doing by
+  // hand, so a sound never says "ready" when it isn't (2026-12-23: Decent's videos used to play at
+  // the end, also on a tablet whose default browser still had to be set by hand). The list goes in
+  // the #fragment, which stays on the tablet. Chrome only plays sound after a tap, so the page taps
+  // the screen.
+  async endPage() {
     if (this.o.forgetWifi) {
-      this.ui.log("   (no videos at the end: the Wi-Fi was forgotten)");
+      this.ui.log("   (no end page: the Wi-Fi was forgotten)");
       return;
     }
     for (let i = 0; i < 30 && !await this.wifiUp(); i++) await sleep(2e3);
     if (!await this.wifiUp()) {
-      this.ui.warn("no Wi-Fi after the reboot: no videos at the end");
+      this.ui.warn("no Wi-Fi after the reboot: no end page or sound");
       return;
     }
     await this.run_("cmd media_session volume --stream 3 --set 10");
     await sleep(2e3);
-    await this.run_(`am start -a android.intent.action.VIEW -p com.android.chrome -d ${q(VIDEOS)}`);
+    const w = this.ui.warnings?.() || [];
+    const page = w.length ? `${this.o.endPageUrl || END_PAGE}#failed=${encodeURIComponent(JSON.stringify(w))}` : this.o.endPageUrl || END_PAGE;
+    await this.run_(`am start -a android.intent.action.VIEW -p com.android.chrome -d ${q(page)}`);
     const playing = async () => (await this.sh("dumpsys audio").catch(() => "")).split("\n").some((l) => /AudioPlaybackConfiguration/.test(l) && /state:started/.test(l) && /USAGE_MEDIA\b/.test(l));
     const size = (await this.sh("wm size").catch(() => "")).match(/(\d+)x(\d+)\s*$/m);
-    const [w, h] = size ? [+size[1], +size[2]] : [1200, 1920];
+    const [W, H] = size ? [+size[1], +size[2]] : [1200, 1920];
     for (let i = 0; i < 6 && !await playing(); i++) {
       await sleep(5e3);
-      if (!await playing()) await tap(this.t, Math.round(Math.max(w, h) / 2), Math.round(Math.min(w, h) / 2));
+      if (!await playing()) await tap(this.t, Math.round(Math.max(W, H) / 2), Math.round(Math.min(W, H) / 2));
     }
     await sleep(3e3);
-    await playing() ? this.ui.ok("playing Decent's videos (the sound says it's finished)") : this.ui.warn("the videos at the end didn't start playing");
+    if (!await playing()) this.ui.warn("the end page's sound didn't start");
+    else if (w.length) this.ui.log(`   ! the tablet shows NOT READY (red) and buzzes: ${w.length} thing(s) to do by hand`);
+    else this.ui.ok("the tablet shows READY (green) and chimes");
   }
 };
 
@@ -7269,6 +7280,7 @@ function makeCard(serial, name) {
       ui.log(`   ! ${msg}`);
       card.warnings.push(msg);
     },
+    warnings: () => [...card.warnings],
     replug() {
       card.banner("This tablet stopped answering over USB. Press its side button once, so its screen is on. Still nothing after a minute? Unplug its cable and plug it back in: the page carries on by itself.");
       ui.log("!! the tablet refuses the USB keyboard: press its side button once (screen on); if that doesn't help, unplug it and plug it back in");
@@ -7626,7 +7638,9 @@ async function setUp(d, card, from) {
       wifi: await wifiDetails(),
       skipOs: !$("osupdate").checked,
       forgetWifi: $("forget").checked,
-      videos: $("videos").checked
+      endPage: $("videos").checked,
+      endPageUrl: new URLSearchParams(location.search).get("endpage") || void 0
+      // to test a new ready.html
     });
     card.setup = setup;
     try {
@@ -7636,7 +7650,7 @@ async function setUp(d, card, from) {
     }
     ui.say("Done");
     const warnings = card.warnings;
-    card.status(warnings.length ? `Done, with ${warnings.length} thing(s) to check (marked ! below)` : "Done: unplug the tablet", "done");
+    card.status(warnings.length ? `NOT READY: ${warnings.length} thing(s) to check (marked ! below)` : "Done: unplug the tablet", warnings.length ? "check" : "done");
     card.banner(null);
     ui.log("   Still to do by hand: pair the tablet with the Bengle in Decaid, then Decaid > Settings > Reset onboarding.");
     for (const w of warnings) ui.log(`   - ${w}`);

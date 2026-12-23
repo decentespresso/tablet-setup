@@ -3,41 +3,73 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tablet ready</title>
+<title>Tablet setup finished</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, sans-serif; }
-  video { width: 100%; height: 100%; object-fit: contain; display: block; }
-  #tap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff;
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; color: #fff; }
+  body { background: #1e7e34; padding: 3rem 4rem; box-sizing: border-box; font-size: 1.7rem; }
+  body.failed { background: #b0281a; }
+  h1 { font-size: 4rem; margin: 0 0 1.5rem; }
+  h2 { font-size: 2rem; margin: 2rem 0 .6rem; }
+  li { margin: .5rem 0; }
+  #tap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
          font-size: 2.2rem; font-weight: 600; background: rgba(0, 0, 0, .35); cursor: pointer; }
 </style>
 </head>
 <body>
-<!-- Shown on a tablet at the end of the Decent tablet setup: Decent's videos, one after another,
-     so the sound tells whoever is nearby that it's ready. The files are the copies on
-     decentespresso.com/v/cn/ (360p, English subtitles burned in), which also play in China.
-     Chrome only plays sound after a tap: the video starts muted and the setup page taps the screen. -->
-<video id="v" autoplay muted playsinline></video>
-<div id="tap">Tablet ready: tap for sound</div>
+<!-- Shown on a tablet at the end of the Decent tablet setup, so whoever is nearby hears how it went:
+     a rising chime and a green page when it's ready; a low buzz and a red page when something needs
+     doing by hand (#failed=["…",…], the setup page's ! lines; a #fragment stays on the tablet).
+     Chrome only plays sound after a tap: the setup page taps the screen. -->
+<h1 id="title">Ready</h1>
+<div id="ok">
+  <h2>Next</h2>
+  <ol>
+    <li>Unplug this tablet.</li>
+    <li>Pair it with the Bengle in Decaid, then Decaid &gt; Settings &gt; Reset onboarding.</li>
+  </ol>
+</div>
+<div id="bad" hidden>
+  <p>The setup finished, but these need doing by hand (also listed on the setup page):</p>
+  <ul id="list"></ul>
+  <h2>Next</h2>
+  <ol>
+    <li>Do the things above by hand, or run the setup again on this tablet.</li>
+    <li>Then pair it with the Bengle in Decaid, then Decaid &gt; Settings &gt; Reset onboarding.</li>
+  </ol>
+</div>
+<div id="tap">Tap for sound</div>
 <script>
-// Newest first. ?ids=a,b,c plays others.
-const IDS = (new URLSearchParams(location.search).get("ids") || [
-  "JWVE_pOrxC4", "AqL1v7dU8jY", "Rm57uuKjZKM", "TotB0_2cdt0", "-sZ12Fbdpf8", "RLBp56uhyF4",
-  "dQLq7-W-MyI", "VO2OPLQScQ0", "aTJXtC3-hMI", "pFkKUzBcylE", "z_ZXXvS7v7k",
-].join(",")).split(",");
-const BASE = "https://decentespresso.com/v/cn/";
-const v = document.getElementById("v"), tap = document.getElementById("tap");
-let i = 0, fails = 0;
-function play() {
-  const id = IDS[i % IDS.length];
-  v.poster = BASE + id + ".jpg";
-  v.src = BASE + id + "_en.mp4";
-  v.play().catch(() => {});
+const m = /^#failed=(.*)$/.exec(location.hash);
+const failed = !!m;
+if (failed) {
+  let items = [];
+  try { items = JSON.parse(decodeURIComponent(m[1])); } catch {}
+  for (const t of items) { const li = document.createElement("li"); li.textContent = t; document.getElementById("list").appendChild(li); }
+  document.body.className = "failed";
+  document.getElementById("title").textContent = "Not ready: needs a look";
+  document.getElementById("ok").hidden = true; document.getElementById("bad").hidden = false;
 }
-function next() { i++; play(); }
-v.addEventListener("ended", () => { fails = 0; next(); });
-v.addEventListener("error", () => { if (++fails < IDS.length) setTimeout(next, 1000); });
-document.addEventListener("click", () => { v.muted = false; v.play().catch(() => {}); tap.hidden = true; });
-play();
+
+// SUCCESS: a rising major chord, every 8 s. FAILED: a low falling buzz, every 3 s.
+const SUCCESS = { every: 8000, wave: "sine", notes: [[523, 0], [659, .15], [784, .3], [1047, .45, .6]] };
+const FAILED = { every: 3000, wave: "square", notes: [[220, 0, .35], [165, .4, .6]] };
+let ctx = null;
+function sound(s) {
+  for (const [f, at, len = .3] of s.notes) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at;
+    o.type = s.wave; o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(s.wave === "square" ? .15 : .5, t + .02);
+    g.gain.exponentialRampToValueAtTime(.001, t + len);
+    o.start(t); o.stop(t + len + .05);
+  }
+}
+document.addEventListener("click", () => {
+  if (ctx) return;
+  ctx = new AudioContext();
+  document.getElementById("tap").hidden = true;
+  const s = failed ? FAILED : SUCCESS;
+  sound(s); setInterval(() => sound(s), s.every);
+});
 </script>
 </body>
 </html>

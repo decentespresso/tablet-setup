@@ -57,6 +57,7 @@ function makeCard(serial, name) {
     status(text) { card.status(text); },
     ok(msg) { ui.log(`   ✓ ${msg}`); },
     warn(msg) { ui.log(`   ! ${msg}`); card.warnings.push(msg); },
+    warnings: () => [...card.warnings],
     replug() {
       // A screen that is off counts as locked, and a tablet with "Block USB connections while locked"
       // on refuses the keyboard then (2026-12-23): waking it is all it takes. Otherwise, a replug.
@@ -353,13 +354,14 @@ async function setUp(d, card, from) {
     await pad.release(); pad = null;
 
     const setup = new Setup(tablet, ui, {
-      decaid, helpApk, wifi: await wifiDetails(), skipOs: !$("osupdate").checked, forgetWifi: $("forget").checked, videos: $("videos").checked,
+      decaid, helpApk, wifi: await wifiDetails(), skipOs: !$("osupdate").checked, forgetWifi: $("forget").checked, endPage: $("videos").checked,
+      endPageUrl: new URLSearchParams(location.search).get("endpage") || undefined,   // to test a new ready.html
     });
     card.setup = setup;
     try { await setup.run(setupFrom); } finally { openTablet = setup.t; }
     ui.say("Done");
     const warnings = card.warnings;
-    card.status(warnings.length ? `Done, with ${warnings.length} thing(s) to check (marked ! below)` : "Done: unplug the tablet", "done");
+    card.status(warnings.length ? `NOT READY: ${warnings.length} thing(s) to check (marked ! below)` : "Done: unplug the tablet", warnings.length ? "check" : "done");
     card.banner(null); ui.log("   Still to do by hand: pair the tablet with the Bengle in Decaid, then Decaid > Settings > Reset onboarding.");
     for (const w of warnings) ui.log(`   - ${w}`);
   } catch (e) {
