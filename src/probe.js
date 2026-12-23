@@ -22,7 +22,9 @@ export const PROFILES = [
     screen: "1920x1200",
     // X210XXSEEZK3 (One UI 8, Android 16, retail), measured 2026-12-17;
     // X210XXS6CYB2 (One UI 6, Android 14, the OEM tablets), measured 2026-12-21;
-    // X210XXU6DYD9 (One UI 7, Android 15: the OEM tablets after the setup's OS update), 2026-12-21
+    // X210XXU6DYD9 (One UI 7, Android 15: the OEM tablets after the setup's OS update), 2026-12-21;
+    // X210XXUDEZGF (One UI 8, Android 16, a tablet set up by hand, "Block USB connections while
+    // locked" on: see Setup.prepare), 2026-12-23
     wizard: ["E", "D", "C"],
     android: ["16", "15", "14"],
     // The newest Samsung build seen for this model. The setup freezes OS updates only once a tablet has

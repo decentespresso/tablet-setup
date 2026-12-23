@@ -5789,7 +5789,9 @@ var PROFILES = [
     screen: "1920x1200",
     // X210XXSEEZK3 (One UI 8, Android 16, retail), measured 2026-12-17;
     // X210XXS6CYB2 (One UI 6, Android 14, the OEM tablets), measured 2026-12-21;
-    // X210XXU6DYD9 (One UI 7, Android 15: the OEM tablets after the setup's OS update), 2026-12-21
+    // X210XXU6DYD9 (One UI 7, Android 15: the OEM tablets after the setup's OS update), 2026-12-21;
+    // X210XXUDEZGF (One UI 8, Android 16, a tablet set up by hand, "Block USB connections while
+    // locked" on: see Setup.prepare), 2026-12-23
     wizard: ["E", "D", "C"],
     android: ["16", "15", "14"],
     // The newest Samsung build seen for this model. The setup freezes OS updates only once a tablet has
@@ -6187,6 +6189,10 @@ var Setup = class {
     await this.put("system", "screen_brightness", DIM);
     if (!model.startsWith("SM-X21")) this.ui.warn(`written for the Galaxy Tab A9+ (SM-X210/X216); this is a ${model}`);
     await this.run_("svc power stayon usb");
+    if (await this.get("secure", "block_usb_lock") === "1") {
+      await this.put("secure", "block_usb_lock", 0);
+      await this.check("secure", "block_usb_lock", 0, "USB keyboard allowed while the screen is locked (Block USB connections while locked: off)");
+    }
     await this.put("global", "adb_allowed_connection_time", 0);
   }
   async wifiUp() {
@@ -7264,8 +7270,8 @@ function makeCard(serial, name) {
       card.warnings.push(msg);
     },
     replug() {
-      card.banner("This tablet stopped answering over USB. Unplug its cable and plug it back in: the page carries on by itself.");
-      ui.log("!! the tablet refuses the USB keyboard: unplug it and plug it back in");
+      card.banner("This tablet stopped answering over USB. Press its side button once, so its screen is on. Still nothing after a minute? Unplug its cable and plug it back in: the page carries on by itself.");
+      ui.log("!! the tablet refuses the USB keyboard: press its side button once (screen on); if that doesn't help, unplug it and plug it back in");
     },
     replugDone() {
       card.banner(null);

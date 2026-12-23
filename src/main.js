@@ -58,8 +58,10 @@ function makeCard(serial, name) {
     ok(msg) { ui.log(`   ✓ ${msg}`); },
     warn(msg) { ui.log(`   ! ${msg}`); card.warnings.push(msg); },
     replug() {
-      card.banner("This tablet stopped answering over USB. Unplug its cable and plug it back in: the page carries on by itself.");
-      ui.log("!! the tablet refuses the USB keyboard: unplug it and plug it back in");
+      // A screen that is off counts as locked, and a tablet with "Block USB connections while locked"
+      // on refuses the keyboard then (2026-12-23): waking it is all it takes. Otherwise, a replug.
+      card.banner("This tablet stopped answering over USB. Press its side button once, so its screen is on. Still nothing after a minute? Unplug its cable and plug it back in: the page carries on by itself.");
+      ui.log("!! the tablet refuses the USB keyboard: press its side button once (screen on); if that doesn't help, unplug it and plug it back in");
     },
     replugDone() { card.banner(null); },
     stuck(msg) { card.banner(msg); ui.log("!! " + msg); },

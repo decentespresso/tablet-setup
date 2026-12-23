@@ -166,6 +166,15 @@ export class Setup {
     await this.put("system", "screen_brightness_mode", 0); await this.put("system", "screen_brightness", DIM);   // 100% at the end
     if (!model.startsWith("SM-X21")) this.ui.warn(`written for the Galaxy Tab A9+ (SM-X210/X216); this is a ${model}`);
     await this.run_("svc power stayon usb");
+    // "Block USB connections while locked" (Settings > Security and privacy > More security
+    // settings): on, Samsung refuses the page's USB keyboard whenever the screen is off or locked,
+    // and the keyboard is what answers "Allow USB debugging?" and taps through Settings. On on a tablet
+    // set up by hand (X210XXUDEZGF, 2026-12-23): the keyboard worked once, then never after the
+    // screen went dark. adb isn't blocked, so turn it off here, for the rest of this run and any later one.
+    if ((await this.get("secure", "block_usb_lock")) === "1") {
+      await this.put("secure", "block_usb_lock", 0);
+      await this.check("secure", "block_usb_lock", 0, "USB keyboard allowed while the screen is locked (Block USB connections while locked: off)");
+    }
     // A tablet set up offline has a stale clock; joining Wi-Fi corrects it, which would make this
     // page's adb key look weeks unused and expire at the next reboot. 0 = never expire.
     await this.put("global", "adb_allowed_connection_time", 0);
