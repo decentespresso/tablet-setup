@@ -5344,7 +5344,7 @@ function steps(p, ui, variant = "oneui8") {
     return held;
   };
   if (variant === "oneui6") return oneUi6(p, ui, { wait, wakeUp, k, SLOW });
-  const usbRestart = async () => {
+  const usbDebugRow = async () => {
     await wakeUp();
     await freshSettings2();
     await p.click(PANE_GAP);
@@ -5357,21 +5357,52 @@ function steps(p, ui, variant = "oneui8") {
     await wait(2);
     await p.click(FIRST_RESULT);
     await wait(4);
+  };
+  const clickAndSettle = async (keys) => {
     p.quiet(15e4);
-    let t = Date.now();
-    await p.click(USB_DEBUG_FOUND);
-    await wait(5);
-    await p.waitForQuietUsb(1e4, 6e4);
-    if (p.changedSince(t)) await p.reconnect({ onReplug: ui.replug });
-    t = Date.now();
+    const t = Date.now();
     await p.click(USB_DEBUG_FOUND);
     await wait(3);
-    await k("tab tab enter");
+    if (keys) await k(keys);
     await wait(5);
     ui.log("   waiting until the tablet has stayed on USB for 30s");
     await p.waitForQuietUsb(3e4, 12e4);
     if (p.changedSince(t)) await p.reconnect({ onReplug: ui.replug });
     p.quiet(0);
+  };
+  const settled = async (want) => {
+    for (let i = 0; i < 10; i++) {
+      if (await adbOn() === want) return true;
+      await sleep(1500);
+    }
+    return false;
+  };
+  let adbOn = async () => true;
+  const usbRestart = async (isOn) => {
+    if (isOn) adbOn = async () => !!await isOn();
+    const wasOn = await adbOn();
+    if (wasOn) {
+      for (let i = 0; i < 2 && await adbOn(); i++) {
+        ui.log(i ? "   USB debugging is still on: once more" : "   USB debugging off");
+        await usbDebugRow();
+        await clickAndSettle(null);
+        await settled(false);
+      }
+    }
+    if (await adbOn()) ui.log("   ! USB debugging didn't go off");
+    else {
+      for (let i = 0; wasOn && i < 2 && !await adbOn(); i++) {
+        ui.log(i ? "   USB debugging is still off: once more" : "   USB debugging on");
+        await usbDebugRow();
+        await clickAndSettle("tab tab enter");
+        await settled(true);
+      }
+      if (!await adbOn()) {
+        ui.log("   USB debugging is still off: Build number and Developer options again");
+        for (const name of ["settings", "usb_debugging"]) await list.find(([n]) => n === name)[2]();
+        await settled(true);
+      }
+    }
     ui.replugDone();
   };
   const list = [
@@ -5685,7 +5716,14 @@ async function connectAndAllow(p, serial, ui, { quick = false, redo = null, rest
     }
     ui.log("   the tablet asks, but its question didn't come up on the screen: USB debugging off and on again");
     quick = false;
-    await restart();
+    await restart(adbOn);
+    await p.do(() => p.wake());
+    await sleep(800);
+    await p.do(() => p.wake());
+    await sleep(1500);
+    await p.swipeUp();
+    await p.keys("home");
+    await sleep(1500);
   }
 }
 async function connectRound(p, serial, ui, { quick, variant, last }) {

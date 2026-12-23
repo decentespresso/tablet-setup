@@ -66,11 +66,19 @@ export function steps(p, ui, variant = "oneui8") {
   if (variant === "oneui6") return oneUi6(p, ui, { wait, wakeUp, k, SLOW });
   // USB debugging off and on again, for a tablet that asks "Allow USB debugging?" but shows no such
   // question. It shows the question only for the first request after USB debugging starts: once
-  // that one is missed (asked while the screen was locked, or closed by a key), it asks again
-  // silently, until USB debugging restarts. Unplugging the tablet did the same. Seen with a
-  // camera, 2026-12-22. Used only when adb is on, so the first click turns it off (no question).
+  // that one is missed (asked while the screen was locked or dark, or closed by a key), it asks
+  // again silently, until USB debugging restarts. Unplugging the tablet did the same. Seen with a
+  // camera, 2026-12-22.
+  // Nothing here can see the screen, but adbOn() says whether the tablet offers adb, so every click
+  // is checked by it, and a click that didn't take is tried again. A camera on 2026-12-23 showed
+  // why: while the page waited with no keys the screen went dark (Stay awake was off), the tablet
+  // asked while it was dark, and the blind answer (Tab Space Tab Tab Enter) then landed on Developer
+  // options' own switch and turned Developer options off, so a search for "USB debugging" found
+  // nothing. So: search again after every wait (the screen may have locked), and with adb off use
+  // the first-time steps (Build number, then Developer options), which work whether Developer
+  // options is on or off. connectAndAllow goes to the home screen before it asks again.
   // Not one of the steps: connectAndAllow calls it when needed (steps(...).usbRestart).
-  const usbRestart = async () => {
+  const usbDebugRow = async () => {                     // Developer options, USB debugging at the bottom
     await wakeUp();
     await freshSettings();
     await p.click(PANE_GAP); await wait(2);
@@ -78,20 +86,51 @@ export function steps(p, ui, variant = "oneui8") {
     await k("u s b space d e b u g g i n g"); await wait(5);
     await p.click(KBD_DENY); await wait(2);
     await p.click(FIRST_RESULT); await wait(4);
+  };
+  // Click and wait until the tablet is back on USB (it leaves when USB debugging changes), sending
+  // no keys meanwhile (a key in that drop jammed its USB keyboard, 2026-12-19). keys: what to press
+  // right after the click (the "Allow USB debugging?" OK when turning it on).
+  const clickAndSettle = async (keys) => {
     p.quiet(150000);
-    let t = Date.now();
-    await p.click(USB_DEBUG_FOUND);                    // off: the tablet leaves USB and comes back
-    await wait(5);
-    await p.waitForQuietUsb(10000, 60000);
-    if (p.changedSince(t)) await p.reconnect({ onReplug: ui.replug });
-    t = Date.now();
-    await p.click(USB_DEBUG_FOUND); await wait(3);     // on
-    await k("tab tab enter");                          // "Allow USB debugging?": OK
+    const t = Date.now();
+    await p.click(USB_DEBUG_FOUND); await wait(3);
+    if (keys) await k(keys);
     await wait(5);
     ui.log("   waiting until the tablet has stayed on USB for 30s");
     await p.waitForQuietUsb(30000, 120000);
     if (p.changedSince(t)) await p.reconnect({ onReplug: ui.replug });
     p.quiet(0);
+  };
+  const settled = async (want) => { for (let i = 0; i < 10; i++) { if ((await adbOn()) === want) return true; await sleep(1500); } return false; };
+  let adbOn = async () => true;
+  const usbRestart = async (isOn) => {
+    if (isOn) adbOn = async () => !!(await isOn());
+    // Off at the start: Developer options may be off too, and then the search result clicked is
+    // another one ("USB tethering"): go straight to the first-time steps.
+    const wasOn = await adbOn();
+    if (wasOn) {
+      for (let i = 0; i < 2 && (await adbOn()); i++) {
+        ui.log(i ? "   USB debugging is still on: once more" : "   USB debugging off");
+        await usbDebugRow();
+        await clickAndSettle(null);
+        await settled(false);
+      }
+    }
+    if (await adbOn()) ui.log("   ! USB debugging didn't go off");
+    else {
+      for (let i = 0; wasOn && i < 2 && !(await adbOn()); i++) {
+        ui.log(i ? "   USB debugging is still off: once more" : "   USB debugging on");
+        await usbDebugRow();
+        await clickAndSettle("tab tab enter");          // "Allow USB debugging?": OK
+        await settled(true);
+      }
+      // Still off: Developer options itself may be off (see above). The first-time steps.
+      if (!(await adbOn())) {
+        ui.log("   USB debugging is still off: Build number and Developer options again");
+        for (const name of ["settings", "usb_debugging"]) await list.find(([n]) => n === name)[2]();
+        await settled(true);
+      }
+    }
     ui.replugDone();
   };
   const list = [
@@ -361,7 +400,11 @@ export async function connectAndAllow(p, serial, ui, { quick = false, redo = nul
     if (!r.asked || last) { r.err.asked = r.asked; throw r.err; }
     ui.log("   the tablet asks, but its question didn't come up on the screen: USB debugging off and on again");
     quick = false;
-    await restart();
+    await restart(adbOn);
+    // Ask again from the home screen, awake: if the question is missed once more, the blind answer
+    // lands there, not on a Developer options switch (2026-12-23, camera).
+    await p.do(() => p.wake()); await sleep(800); await p.do(() => p.wake()); await sleep(1500);
+    await p.swipeUp(); await p.keys("home"); await sleep(1500);
   }
 }
 
