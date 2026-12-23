@@ -357,9 +357,7 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
 export async function connectAndAllow(p, serial, ui, { quick = false, redo = null, restart = null, variant = "oneui8" } = {}) {
   let tablet = null, err = null;
   // The prompt is answered with keys, not clicks: its position depends on the app in front (it sits
-  // lower over a full-screen app like Decaid), its keyboard order doesn't. Tab = "Always allow from
-  // this computer", Space ticks it, Tab = Cancel, Tab = Allow, Enter. Tried 2026-12-18 over Decaid and
-  // on the home screen (SM-X210, Android 16): allowed both times, and remembered.
+  // lower over a full-screen app like Decaid), its keyboard order doesn't. See answer() in connectRound.
   await p.do(() => p.wake()); await sleep(800); await p.do(() => p.wake()); await sleep(1500);
   // Past the lock screen, but not before the setup screens (quick): there a few taps on Welcome open
   // a hidden QR-code scanner, and every key after that went nowhere (2026-12-22, camera).
@@ -423,7 +421,16 @@ async function connectRound(p, serial, ui, { quick, variant, last }) {
     if (variant === "oneui6") {
       await p.click(ONEUI6.allowAlways).catch((e) => ui.log("  click failed: " + e.message)); await sleep(600);
       await p.click(ONEUI6.allow).catch((e) => ui.log("  click failed: " + e.message));
-    } else await p.keys("tab", "space", "tab", "tab", "enter").catch((e) => ui.log("  keys failed: " + e.message));
+    } else {
+      // Not Tab Space Tab Tab Enter: how many Tabs reach Allow depends on whether the question has
+      // had a key before (its first key only shows the focus), so Enter often landed on Cancel or on
+      // nothing, the question stayed up, and the page took it for a question that never showed.
+      // Arrows end in the same place wherever the focus starts (2026-12-23, camera, X210XXSEEZK3):
+      // Up x3 = the "Always allow" row; Space ticks it (only the first time this round: a second Space
+      // unticked it); Down = the buttons; Right x2 = Allow (it doesn't wrap); Enter.
+      const tick = n === 1 ? ["space"] : [];
+      await p.keys("up", "up", "up", ...tick, "down", "right", "right", "enter").catch((e) => ui.log("  keys failed: " + e.message));
+    }
   };
   const pending = Tablet.connect(serial, ui.log, {
     // quick: with USB debugging off the tablet never answers at all; on, it answers or asks "Allow?"

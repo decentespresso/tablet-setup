@@ -1,5 +1,5 @@
 #!/bin/bash
-# The Logitech C930e (046d:0843) by hand, on a Mac, with uvcc (npm install --prefix ~/uvcc uvcc).
+# The Logitech C930e (046d:0843) by hand, on a Mac, with uvcc (npm install --prefix ~/uvcc uvcc, or CAMTOOL=where-it-is: not a UVCC... name, uvcc reads those itself).
 # Its settings are lost when it is unplugged: run "camera.sh set" again after that.
 #   camera.sh show                     the settings that matter
 #   camera.sh set [EXPOSURE] [FOCUS]   autofocus and auto-exposure off, 50 Hz, no backlight boost,
@@ -9,7 +9,7 @@
 #                                      sweep.py on the frames shows which is sharpest
 # Exposure goes in steps: 80 and 120 gave the same picture, so did 160 and 220 (it reads back 156).
 # On Linux: v4l2-ctl -d /dev/video0 -c focus_automatic_continuous=0,focus_absolute=46,auto_exposure=1,exposure_time_absolute=156
-U="npx --prefix ${UVCC:-$HOME/uvcc} --no-install uvcc --vendor 1133 --product 2115"
+U="npx --prefix ${CAMTOOL:-$HOME/uvcc} --no-install uvcc --vendor 1133 --product 2115"
 case "$1" in
   show) for c in auto_exposure_mode absolute_exposure_time auto_focus absolute_focus power_line_frequency backlight_compensation; do
           echo "$c: $($U get $c 2>&1 | tail -1)"; done ;;

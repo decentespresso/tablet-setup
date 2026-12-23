@@ -5745,7 +5745,10 @@ async function connectRound(p, serial, ui, { quick, variant, last }) {
       await p.click(ONEUI6.allowAlways).catch((e) => ui.log("  click failed: " + e.message));
       await sleep(600);
       await p.click(ONEUI6.allow).catch((e) => ui.log("  click failed: " + e.message));
-    } else await p.keys("tab", "space", "tab", "tab", "enter").catch((e) => ui.log("  keys failed: " + e.message));
+    } else {
+      const tick = n === 1 ? ["space"] : [];
+      await p.keys("up", "up", "up", ...tick, "down", "right", "right", "enter").catch((e) => ui.log("  keys failed: " + e.message));
+    }
   };
   const pending = Tablet.connect(serial, ui.log, {
     // quick: with USB debugging off the tablet never answers at all; on, it answers or asks "Allow?"
