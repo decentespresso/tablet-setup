@@ -573,6 +573,7 @@ export class Setup {
     await this.run_("monkey -p com.android.chrome -c android.intent.category.LAUNCHER 1"); await sleep(5000);
     for (let i = 0; i < 30; i++) {
       const nodes = await screen(this.t);
+      if (await this.closeQuickPanelTip(nodes)) continue;
       if (nodes.some((n) => n.text === "Open in Incognito tab")) { await this.run_("input keyevent BACK"); await sleep(1000); continue; }
       if (nodes.some((n) => DONE.includes(n.desc) || /control Google Chrome/.test(n.desc || ""))) {   // also "Customise" (British English)
         this.ui.ok("Chrome set up (no account, notifications off)");
@@ -684,7 +685,21 @@ export class Setup {
   // ---- 6. Home screen (port of tidy-home.py) ---------------------------------------------------
   async goHome() {
     await this.run_("input keyevent HOME"); await sleep(600); await this.run_("input keyevent HOME"); await sleep(1200);
+    await this.closeQuickPanelTip();
     await this.closeTips();
+  }
+
+  // Samsung's first-use tip over an open notification panel: "Notifications | Quick settings ...
+  // Swipe down from the top-right corner of the screen to open the quick settings panel ... OK".
+  // It came up in the Chrome step and held Chrome's first-run screens for 3 minutes (R9TY403PDKZ,
+  // 2026-12-23, camera). Tap OK and close the panel. nodes: from screen(); read now if not given.
+  async closeQuickPanelTip(nodes) {
+    nodes ??= await screen(this.t).catch(() => []);
+    if (!nodes.some((n) => /quick settings panel/i.test(n.text || ""))) return false;
+    this.ui.log("   (closing Samsung's notification-panel tip)");
+    await tapText(this.t, nodes, "OK"); await sleep(1000);
+    await this.run_("cmd statusbar collapse"); await sleep(1000);
+    return true;
   }
 
   // Samsung's launcher tips ("Show multiple apps together", ...) pop up after the launcher reset and
@@ -918,18 +933,25 @@ export class Setup {
       } else { real.add(t); await this.run_("input keyevent BACK"); await sleep(800); }
       doc = await dump(this.t);
     }
-    for (const [slot, name] of KEEP.entries()) {   // Decaid first, Decent Help second
-      const items = this.drawerItems(await dump(this.t)), names = items.map((i) => i.t);
-      if (!names.includes(name) || names.indexOf(name) === slot) continue;
-      const [x1, y1, , y2] = bounds(items[slot].n);
-      await this.drag(...centre(items[names.indexOf(name)].n), x1 + 10, (y1 + y2) >> 1);
+    // Decaid first, Decent Help second. Open the app list first: the BACK that closed the last menu
+    // above can close the list too, and the home screen (where both already sit in order) then looked
+    // like a list needing no move (2026-12-23: Decent Help stayed last on two tablets).
+    let names = [];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      for (const [slot, name] of KEEP.entries()) {
+        const items = this.drawerItems((await this.openAppList()) || await dump(this.t)), have = items.map((i) => i.t);
+        if (!have.includes(name) || have.indexOf(name) === slot) continue;
+        const [x1, y1, , y2] = bounds(items[slot].n);
+        await this.drag(...centre(items[have.indexOf(name)].n), x1 + 10, (y1 + y2) >> 1);
+      }
+      // One UI 6: after a reorder drag the launcher can stay frozen mid-drag (the moved icon missing):
+      // restarting it shows the new order.
+      await this.run_("am force-stop com.sec.android.app.launcher"); await sleep(3000);
+      // A drag that holds still too long in the app list drops the app on the home screen instead, and
+      // the list closes: open it again before reading it.
+      names = this.drawerItems((await this.openAppList()) || await dump(this.t)).map((i) => i.t);
+      if (names[0] === "Decaid" && names[1] === "Decent Help") break;
     }
-    // One UI 6: after a reorder drag the launcher can stay frozen mid-drag (the moved icon missing):
-    // restarting it shows the new order.
-    await this.run_("am force-stop com.sec.android.app.launcher"); await sleep(3000);
-    // A drag that holds still too long in the app list drops the app on the home screen instead, and
-    // the list closes: open it again before reading it.
-    const names = this.drawerItems((await this.openAppList()) || await dump(this.t)).map((i) => i.t);
     this.ui.log(`   app list: ${names.join(", ")}`);
     return names[0] === "Decaid" && names[1] === "Decent Help" && !names.includes("Pending…");
   }

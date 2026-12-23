@@ -6670,6 +6670,7 @@ var Setup = class {
     await sleep(5e3);
     for (let i = 0; i < 30; i++) {
       const nodes = await screen(this.t);
+      if (await this.closeQuickPanelTip(nodes)) continue;
       if (nodes.some((n) => n.text === "Open in Incognito tab")) {
         await this.run_("input keyevent BACK");
         await sleep(1e3);
@@ -6826,7 +6827,22 @@ var Setup = class {
     await sleep(600);
     await this.run_("input keyevent HOME");
     await sleep(1200);
+    await this.closeQuickPanelTip();
     await this.closeTips();
+  }
+  // Samsung's first-use tip over an open notification panel: "Notifications | Quick settings ...
+  // Swipe down from the top-right corner of the screen to open the quick settings panel ... OK".
+  // It came up in the Chrome step and held Chrome's first-run screens for 3 minutes (R9TY403PDKZ,
+  // 2026-12-23, camera). Tap OK and close the panel. nodes: from screen(); read now if not given.
+  async closeQuickPanelTip(nodes) {
+    nodes ??= await screen(this.t).catch(() => []);
+    if (!nodes.some((n) => /quick settings panel/i.test(n.text || ""))) return false;
+    this.ui.log("   (closing Samsung's notification-panel tip)");
+    await tapText(this.t, nodes, "OK");
+    await sleep(1e3);
+    await this.run_("cmd statusbar collapse");
+    await sleep(1e3);
+    return true;
   }
   // Samsung's launcher tips ("Show multiple apps together", ...) pop up after the launcher reset and
   // cover the home screen: nothing was removed from it while one was up (2026-12-23). Close them.
@@ -7117,15 +7133,19 @@ var Setup = class {
       }
       doc = await dump(this.t);
     }
-    for (const [slot, name] of KEEP.entries()) {
-      const items = this.drawerItems(await dump(this.t)), names2 = items.map((i) => i.t);
-      if (!names2.includes(name) || names2.indexOf(name) === slot) continue;
-      const [x1, y1, , y2] = bounds(items[slot].n);
-      await this.drag(...centre(items[names2.indexOf(name)].n), x1 + 10, y1 + y2 >> 1);
+    let names = [];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      for (const [slot, name] of KEEP.entries()) {
+        const items = this.drawerItems(await this.openAppList() || await dump(this.t)), have = items.map((i) => i.t);
+        if (!have.includes(name) || have.indexOf(name) === slot) continue;
+        const [x1, y1, , y2] = bounds(items[slot].n);
+        await this.drag(...centre(items[have.indexOf(name)].n), x1 + 10, y1 + y2 >> 1);
+      }
+      await this.run_("am force-stop com.sec.android.app.launcher");
+      await sleep(3e3);
+      names = this.drawerItems(await this.openAppList() || await dump(this.t)).map((i) => i.t);
+      if (names[0] === "Decaid" && names[1] === "Decent Help") break;
     }
-    await this.run_("am force-stop com.sec.android.app.launcher");
-    await sleep(3e3);
-    const names = this.drawerItems(await this.openAppList() || await dump(this.t)).map((i) => i.t);
     this.ui.log(`   app list: ${names.join(", ")}`);
     return names[0] === "Decaid" && names[1] === "Decent Help" && !names.includes("Pending\u2026");
   }
