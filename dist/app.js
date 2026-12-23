@@ -7197,14 +7197,20 @@ var Setup = class {
     await this.run_("am force-stop com.android.chrome");
     await sleep(1e3);
     await this.run_(`am start -a android.intent.action.VIEW -p com.android.chrome -d ${q(page)}`);
+    const playing = async () => (await this.sh("dumpsys audio").catch(() => "")).split("\n").some((l) => /AudioPlaybackConfiguration/.test(l) && /state:started/.test(l) && /USAGE_MEDIA\b/.test(l));
     const size = (await this.sh("wm size").catch(() => "")).match(/(\d+)x(\d+)\s*$/m);
     const [W, H] = size ? [+size[1], +size[2]] : [1200, 1920];
     let started = false;
     for (let i = 0; i < 8 && !started; i++) {
       await sleep(4e3);
-      const shown = (await screen(this.t).catch(() => [])).map((n) => `${n.text} ${n.desc}`).join(" ");
-      if (/Tap for sound/i.test(shown)) await tap(this.t, Math.round(Math.max(W, H) / 2), Math.round(Math.min(W, H) * 0.8));
-      else started = /Ready|Not ready/.test(shown);
+      if (started = await playing()) break;
+      const tip = (await screen(this.t).catch(() => [])).find((n) => n.desc === "Close tips");
+      if (tip) {
+        this.ui.log("   (closing a Samsung tip over the end page)");
+        await tap(this.t, tip.x, tip.y);
+        await sleep(1e3);
+      }
+      await tap(this.t, Math.round(Math.max(W, H) / 2), Math.round(Math.min(W, H) * 0.35));
     }
     if (!started) this.ui.warn("the end page's sound didn't start");
     else if (w.length) this.ui.log(`   ! the tablet shows NOT READY (red) and buzzes: ${w.length} thing(s) to do by hand`);
