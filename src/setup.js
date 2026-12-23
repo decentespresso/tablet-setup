@@ -985,18 +985,21 @@ export class Setup {
     await sleep(2000);
     const w = this.ui.warnings?.() || [];
     const page = w.length ? `${this.o.endPageUrl || END_PAGE}#failed=${encodeURIComponent(JSON.stringify(w))}` : (this.o.endPageUrl || END_PAGE);
+    // Close Chrome first: a page still playing (the old videos, after a second run) looked like our sound.
+    await this.run_("am force-stop com.android.chrome"); await sleep(1000);
     await this.run_(`am start -a android.intent.action.VIEW -p com.android.chrome -d ${q(page)}`);
-    // Chrome's media stream, playing (the chime and buzz are Web Audio, which plays as media).
-    const playing = async () => (await this.sh("dumpsys audio").catch(() => "")).split("\n")
-      .some((l) => /AudioPlaybackConfiguration/.test(l) && /state:started/.test(l) && /USAGE_MEDIA\b/.test(l));
+    // Tap until "Tap for sound" is gone: the page hides it when its sound starts. (Asking Android
+    // whether media is playing doesn't tell: Chrome opens its audio stream before any sound.)
     const size = (await this.sh("wm size").catch(() => "")).match(/(\d+)x(\d+)\s*$/m);
     const [W, H] = size ? [+size[1], +size[2]] : [1200, 1920];
-    for (let i = 0; i < 6 && !(await playing()); i++) {
-      await sleep(5000);
-      if (!(await playing())) await tap(this.t, Math.round(Math.max(W, H) / 2), Math.round(Math.min(W, H) / 2));
+    let started = false;
+    for (let i = 0; i < 8 && !started; i++) {
+      await sleep(4000);
+      const shown = (await screen(this.t).catch(() => [])).map((n) => `${n.text} ${n.desc}`).join(" ");
+      if (/Tap for sound/i.test(shown)) await tap(this.t, Math.round(Math.max(W, H) / 2), Math.round(Math.min(W, H) * 0.8));
+      else started = /Ready|Not ready/.test(shown);
     }
-    await sleep(3000);
-    if (!(await playing())) this.ui.warn("the end page's sound didn't start");
+    if (!started) this.ui.warn("the end page's sound didn't start");
     else if (w.length) this.ui.log(`   ! the tablet shows NOT READY (red) and buzzes: ${w.length} thing(s) to do by hand`);
     else this.ui.ok("the tablet shows READY (green) and chimes");
   }

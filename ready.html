@@ -11,6 +11,7 @@
   h1 { font-size: 4rem; margin: 0 0 1.5rem; }
   h2 { font-size: 2rem; margin: 2rem 0 .6rem; }
   li { margin: .5rem 0; }
+  [hidden] { display: none !important; }
   #tap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
          font-size: 2.2rem; font-weight: 600; background: rgba(0, 0, 0, .35); cursor: pointer; }
 </style>
@@ -66,7 +67,9 @@ function sound(s) {
 document.addEventListener("click", () => {
   if (ctx) return;
   ctx = new AudioContext();
-  document.getElementById("tap").hidden = true;
+  // Hidden only once the sound really runs: the setup page taps until this text is gone.
+  ctx.onstatechange = () => { if (ctx.state === "running") document.getElementById("tap").hidden = true; };
+  ctx.onstatechange();
   const s = failed ? FAILED : SUCCESS;
   sound(s); setInterval(() => sound(s), s.every);
 });
