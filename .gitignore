@@ -5,3 +5,4 @@ wifi.conf
 *.idsig
 help-app/build/
 help-app/decent-help.apk
+devtools/frames/

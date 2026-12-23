@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!-- A USB camera pointed at the tablet, for watching a run (the setup page itself never sees the
+     screen). Serve devtools/ on http://127.0.0.1:8777/ (python3 -m http.server 8777 --bind 127.0.0.1),
+     open this page in Chrome, allow the camera, and run frames.py: every few seconds a whole frame is
+     saved to frames/rHHMMSS.jpg. From the console (or lx.mjs):
+       grab(name, x, y, w, h, rot)   save that part of the frame (camera pixels, 1920x1080) as frames/name
+       record(false)                 stop saving; record(true, 4000) start again, every 4 s -->
+<title>Camera</title>
+<style>body{margin:0;background:#000;color:#ccc;font:14px sans-serif} video{width:100%}</style>
+<video id="cv" autoplay muted playsinline></video>
+<div id="st"></div>
+<script>
+const UP = "http://127.0.0.1:8799/";   // frames.py
+const v = document.getElementById("cv");
+async function start() {
+  const all = await navigator.mediaDevices.enumerateDevices();
+  const cam = all.find((d) => d.kind === "videoinput" && /logitech|c930/i.test(d.label)) || all.find((d) => d.kind === "videoinput");
+  v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { deviceId: cam?.deviceId, width: 1920, height: 1080 } });
+  document.getElementById("st").textContent = v.srcObject.getVideoTracks()[0].label;
+}
+window.grab = async (name, x, y, w, h, rot) => {
+  const c = document.createElement("canvas"), r = rot || 0;
+  c.width = r % 180 ? h : w; c.height = r % 180 ? w : h;
+  const g = c.getContext("2d"); g.translate(c.width / 2, c.height / 2); g.rotate((r * Math.PI) / 180);
+  g.drawImage(v, x, y, w, h, -w / 2, -h / 2, w, h);
+  const b = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.92));
+  await fetch(UP + name, { method: "POST", body: b });
+  return name;
+};
+let rec = false;
+window.record = async (on = true, every = 4000, max = 4000) => {
+  rec = false; await new Promise((r) => setTimeout(r, every + 500)); rec = on;
+  for (let n = 0; rec && n < max; n++) {
+    const d = new Date(), t = [d.getHours(), d.getMinutes(), d.getSeconds()].map((x) => String(x).padStart(2, "0")).join("");
+    try { await grab("r" + t + ".jpg", 0, 0, v.videoWidth, v.videoHeight, 0); } catch {}
+    await new Promise((r) => setTimeout(r, every));
+  }
+};
+start().then(() => setTimeout(() => record(true), 2000));
+</script>
