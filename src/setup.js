@@ -173,11 +173,34 @@ export class Setup {
     // screen went dark. adb isn't blocked, so turn it off here, for the rest of this run and any later one.
     if ((await this.get("secure", "block_usb_lock")) === "1") {
       await this.put("secure", "block_usb_lock", 0);
+      // X210XXSEEZK3 refuses that from adb ("Invalid command; no put performed", 2026-12-23): flip
+      // the switch in Settings > Security and privacy > More security settings instead.
+      if ((await this.get("secure", "block_usb_lock")) === "1") await this.blockUsbLockByScreen();
       await this.check("secure", "block_usb_lock", 0, "USB keyboard allowed while the screen is locked (Block USB connections while locked: off)");
     }
     // A tablet set up offline has a stale clock; joining Wi-Fi corrects it, which would make this
     // page's adb key look weeks unused and expire at the next reboot. 0 = never expire.
     await this.put("global", "adb_allowed_connection_time", 0);
+  }
+
+  async blockUsbLockByScreen() {
+    this.ui.log("   (switching off Block USB connections while locked in Settings)");
+    await this.run_("input keyevent WAKEUP"); await this.run_("wm dismiss-keyguard");
+    await this.run_("am start -a android.settings.SECURITY_SETTINGS"); await sleep(3000);
+    let opened = false;
+    for (let i = 0; i < 8 && !opened; i++) {
+      if ((opened = await tapText(this.t, await screen(this.t).catch(() => []), "More security settings"))) break;
+      await this.run_("input swipe 960 900 960 300 400"); await sleep(1200);
+    }
+    if (opened) {
+      await sleep(2500);
+      for (let i = 0; i < 4; i++) {
+        if (await tapText(this.t, await screen(this.t).catch(() => []), "Block USB connections while locked")) break;
+        await this.run_("input swipe 960 900 960 300 400"); await sleep(1200);
+      }
+      await sleep(1500);
+    }
+    await this.run_("input keyevent HOME");
   }
 
   async wifiUp() { return /Wifi is connected to/.test(await this.sh("cmd wifi status").catch(() => "")); }
@@ -659,7 +682,22 @@ export class Setup {
   }
 
   // ---- 6. Home screen (port of tidy-home.py) ---------------------------------------------------
-  async goHome() { await this.run_("input keyevent HOME"); await sleep(600); await this.run_("input keyevent HOME"); await sleep(1200); }
+  async goHome() {
+    await this.run_("input keyevent HOME"); await sleep(600); await this.run_("input keyevent HOME"); await sleep(1200);
+    await this.closeTips();
+  }
+
+  // Samsung's launcher tips ("Show multiple apps together", ...) pop up after the launcher reset and
+  // cover the home screen: nothing was removed from it while one was up (2026-12-23). Close them.
+  async closeTips() {
+    const doc = await dump(this.t, 2).catch(() => null);
+    const close = doc && all(doc).find((n) => attr(n, "package") === LAUNCHER
+      && (/^Close tips?$/i.test(attr(n, "content-desc")) || attr(n, "resource-id").endsWith(":id/close")));
+    if (!close) return false;
+    this.ui.log("   (closing a Samsung tip)");
+    await tap(this.t, ...centre(close)); await sleep(1000);
+    return true;
+  }
 
   homeItems(doc) {
     return all(doc).filter((n) => {
@@ -917,6 +955,11 @@ export class Setup {
   }
 
   async home() {
+    // A second try fixed what a tip spoiled on the first (2026-12-23).
+    if (!(await this.homeOnce())) { this.ui.log("   home screen not right yet: once more"); await this.homeOnce(true); }
+  }
+
+  async homeOnce(last = false) {
     await this.lockLandscape();
     this.ui.log("   clearing the home screen and dock");
     // The app list can keep placeholder icons for preloads we removed, with no Remove option (One UI 6,
@@ -937,7 +980,9 @@ export class Setup {
     const placed = Object.fromEntries(this.homeItems(doc).map((n) => [appName(n), centre(n)]));
     const off = Object.entries(POSITIONS).filter(([k, [x, y]]) => placed[k] && (Math.abs(placed[k][0] - x) > 60 || Math.abs(placed[k][1] - y) > 60)).map(([k]) => k);
     const good = [...items].sort().join() === [...KEEP].sort().join() && pages === 1 && !off.length && drawerOk;
-    good ? this.ui.ok("home screen: only Decaid and Decent Help") : this.ui.warn("home screen needs tidying by hand" + (off.length ? ` (not where planned: ${off.join(", ")})` : ""));
+    if (good) this.ui.ok("home screen: only Decaid and Decent Help");
+    else if (last) this.ui.warn("home screen needs tidying by hand" + (off.length ? ` (not where planned: ${off.join(", ")})` : ""));
+    return good;
   }
 
   // ---- 7. finish ---------------------------------------------------------------------------

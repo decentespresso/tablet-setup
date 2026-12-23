@@ -6191,9 +6191,33 @@ var Setup = class {
     await this.run_("svc power stayon usb");
     if (await this.get("secure", "block_usb_lock") === "1") {
       await this.put("secure", "block_usb_lock", 0);
+      if (await this.get("secure", "block_usb_lock") === "1") await this.blockUsbLockByScreen();
       await this.check("secure", "block_usb_lock", 0, "USB keyboard allowed while the screen is locked (Block USB connections while locked: off)");
     }
     await this.put("global", "adb_allowed_connection_time", 0);
+  }
+  async blockUsbLockByScreen() {
+    this.ui.log("   (switching off Block USB connections while locked in Settings)");
+    await this.run_("input keyevent WAKEUP");
+    await this.run_("wm dismiss-keyguard");
+    await this.run_("am start -a android.settings.SECURITY_SETTINGS");
+    await sleep(3e3);
+    let opened = false;
+    for (let i = 0; i < 8 && !opened; i++) {
+      if (opened = await tapText(this.t, await screen(this.t).catch(() => []), "More security settings")) break;
+      await this.run_("input swipe 960 900 960 300 400");
+      await sleep(1200);
+    }
+    if (opened) {
+      await sleep(2500);
+      for (let i = 0; i < 4; i++) {
+        if (await tapText(this.t, await screen(this.t).catch(() => []), "Block USB connections while locked")) break;
+        await this.run_("input swipe 960 900 960 300 400");
+        await sleep(1200);
+      }
+      await sleep(1500);
+    }
+    await this.run_("input keyevent HOME");
   }
   async wifiUp() {
     return /Wifi is connected to/.test(await this.sh("cmd wifi status").catch(() => ""));
@@ -6802,6 +6826,18 @@ var Setup = class {
     await sleep(600);
     await this.run_("input keyevent HOME");
     await sleep(1200);
+    await this.closeTips();
+  }
+  // Samsung's launcher tips ("Show multiple apps together", ...) pop up after the launcher reset and
+  // cover the home screen: nothing was removed from it while one was up (2026-12-23). Close them.
+  async closeTips() {
+    const doc = await dump(this.t, 2).catch(() => null);
+    const close = doc && all(doc).find((n) => attr(n, "package") === LAUNCHER && (/^Close tips?$/i.test(attr(n, "content-desc")) || attr(n, "resource-id").endsWith(":id/close")));
+    if (!close) return false;
+    this.ui.log("   (closing a Samsung tip)");
+    await tap(this.t, ...centre(close));
+    await sleep(1e3);
+    return true;
   }
   homeItems(doc) {
     return all(doc).filter((n) => {
@@ -7121,6 +7157,12 @@ var Setup = class {
     }
   }
   async home() {
+    if (!await this.homeOnce()) {
+      this.ui.log("   home screen not right yet: once more");
+      await this.homeOnce(true);
+    }
+  }
+  async homeOnce(last = false) {
     await this.lockLandscape();
     this.ui.log("   clearing the home screen and dock");
     await this.run_("pm clear com.sec.android.app.launcher");
@@ -7141,7 +7183,9 @@ var Setup = class {
     const placed = Object.fromEntries(this.homeItems(doc).map((n) => [appName(n), centre(n)]));
     const off = Object.entries(POSITIONS).filter(([k, [x, y]]) => placed[k] && (Math.abs(placed[k][0] - x) > 60 || Math.abs(placed[k][1] - y) > 60)).map(([k]) => k);
     const good = [...items].sort().join() === [...KEEP].sort().join() && pages === 1 && !off.length && drawerOk;
-    good ? this.ui.ok("home screen: only Decaid and Decent Help") : this.ui.warn("home screen needs tidying by hand" + (off.length ? ` (not where planned: ${off.join(", ")})` : ""));
+    if (good) this.ui.ok("home screen: only Decaid and Decent Help");
+    else if (last) this.ui.warn("home screen needs tidying by hand" + (off.length ? ` (not where planned: ${off.join(", ")})` : ""));
+    return good;
   }
   // ---- 7. finish ---------------------------------------------------------------------------
   async finish() {
