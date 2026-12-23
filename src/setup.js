@@ -903,6 +903,15 @@ export class Setup {
     return items.sort((a, b) => a.row - b.row || a.x1 - b.x1);
   }
 
+  // Reorder in the app list: a short press, a quick move and an early release. On X210XXSEEZK3 (One
+  // UI 8) drag()'s 1 s press, or its 2.5 s wait at the target, closes the list and picks the icon up
+  // onto the home screen instead, and the order never changes (2026-12-23, R9TY403P6ED: 3 of 3 moved).
+  async listDrag(x, y, tx, ty) {
+    await this.motion("DOWN", x, y); await sleep(400);
+    for (let i = 1; i <= 10; i++) await this.motion("MOVE", x + (tx - x) * i / 10, y + (ty - y) * i / 10);
+    await sleep(700); await this.motion("UP", tx, ty); await sleep(1500);
+  }
+
   async drag(x, y, tx, ty) {
     await this.motion("DOWN", x, y); await sleep(1000);
     for (let i = 1; i <= 10; i++) { await this.motion("MOVE", x + (tx - x) * i / 10, y + (ty - y) * i / 10); await sleep(60); }
@@ -942,7 +951,8 @@ export class Setup {
         const items = this.drawerItems((await this.openAppList()) || await dump(this.t)), have = items.map((i) => i.t);
         if (!have.includes(name) || have.indexOf(name) === slot) continue;
         const [x1, y1, , y2] = bounds(items[slot].n);
-        await this.drag(...centre(items[have.indexOf(name)].n), x1 + 10, (y1 + y2) >> 1);
+        // The quick reorder first; the slow drag older firmware needed on the second try.
+        await this[attempt ? "drag" : "listDrag"](...centre(items[have.indexOf(name)].n), x1 + 10, (y1 + y2) >> 1);
       }
       // One UI 6: after a reorder drag the launcher can stay frozen mid-drag (the moved icon missing):
       // restarting it shows the new order.
