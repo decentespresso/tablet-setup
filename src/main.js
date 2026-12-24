@@ -26,6 +26,34 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 // to once a minute after 5 minutes, and the runs depend on their timing.
 const runs = new Map();      // serial -> card, while a run is going
 
+// Hidden while tablets are being set up (another tab in front, the window minimized): Chrome slows the
+// page's timers, the page then takes the tablets for slow and waits, and a run that takes 45 minutes
+// can take hours (2026-12-24: a tab in front of the page held two tablets on one step for an hour).
+// Say so out loud, and in the tab's title, until the page is back in front; then say how long it was away.
+const TITLE = document.title;
+let hiddenAt = 0, hiddenNag = 0;
+const HIDDEN_SAY = "Tablet setup is slowed down. Bring the tablet setup page back to the front.";
+function sayAloud(text) { try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); } catch {} }
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (!runs.size) return;
+    hiddenAt = Date.now();
+    document.title = "⚠ Bring this tab back to the front";
+    sayAloud(HIDDEN_SAY);
+    hiddenNag = setInterval(() => sayAloud(HIDDEN_SAY), 60000);
+    for (const c of runs.values()) c.ui.log("!! this page is in the background: setup slows down until it's back in front");
+  } else if (hiddenAt) {
+    clearInterval(hiddenNag); document.title = TITLE;
+    const min = Math.round((Date.now() - hiddenAt) / 60000); hiddenAt = 0;
+    speechSynthesis.cancel();
+    const away = min ? `${min} minute${min > 1 ? "s" : ""}` : "under a minute";
+    $("banner").hidden = false;
+    $("banner").textContent = `This page was in the background for ${away}, which slows the setup down. Keep it in front (as the tab you see) until the tablets are done.`;
+    setTimeout(() => { $("banner").hidden = true; }, 30000);
+    for (const c of runs.values()) { try { c.ui.log(`   page back in front after ${away}`); } catch {} }
+  }
+});
+
 function makeCard(serial, name) {
   const old = document.querySelector(`.tablet[data-serial="${CSS.escape(serial)}"]`);
   if (old) old.remove();
@@ -373,4 +401,4 @@ async function setUp(d, card, from) {
     if (openTablet) { await openTablet.close(); openTablet = null; }
   }
 }
-window.__dev = { Tablet, Setup, mtpInfo, Pad, pads: {}, log: (m) => console.log(m) };
+window.__dev = { Tablet, Setup, mtpInfo, Pad, pads: {}, runs, makeCard, log: (m) => console.log(m) };

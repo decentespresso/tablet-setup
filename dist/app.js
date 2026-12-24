@@ -7302,6 +7302,45 @@ var dev = new URLSearchParams(location.search).has("dev");
 var STUCK = "Nothing has happened for 5 minutes. Unplug the tablet and plug it back in. If that doesn't help: restart the tablet (hold the side button and volume down, then tap Restart), plug it in and click the button again.";
 var esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 var runs = /* @__PURE__ */ new Map();
+var TITLE = document.title;
+var hiddenAt = 0;
+var hiddenNag = 0;
+var HIDDEN_SAY = "Tablet setup is slowed down. Bring the tablet setup page back to the front.";
+function sayAloud(text) {
+  try {
+    speechSynthesis.cancel();
+    speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  } catch {
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (!runs.size) return;
+    hiddenAt = Date.now();
+    document.title = "\u26A0 Bring this tab back to the front";
+    sayAloud(HIDDEN_SAY);
+    hiddenNag = setInterval(() => sayAloud(HIDDEN_SAY), 6e4);
+    for (const c of runs.values()) c.ui.log("!! this page is in the background: setup slows down until it's back in front");
+  } else if (hiddenAt) {
+    clearInterval(hiddenNag);
+    document.title = TITLE;
+    const min = Math.round((Date.now() - hiddenAt) / 6e4);
+    hiddenAt = 0;
+    speechSynthesis.cancel();
+    const away = min ? `${min} minute${min > 1 ? "s" : ""}` : "under a minute";
+    $("banner").hidden = false;
+    $("banner").textContent = `This page was in the background for ${away}, which slows the setup down. Keep it in front (as the tab you see) until the tablets are done.`;
+    setTimeout(() => {
+      $("banner").hidden = true;
+    }, 3e4);
+    for (const c of runs.values()) {
+      try {
+        c.ui.log(`   page back in front after ${away}`);
+      } catch {
+      }
+    }
+  }
+});
 function makeCard(serial, name) {
   const old = document.querySelector(`.tablet[data-serial="${CSS.escape(serial)}"]`);
   if (old) old.remove();
@@ -7752,4 +7791,4 @@ async function setUp(d, card, from) {
     }
   }
 }
-window.__dev = { Tablet, Setup, mtpInfo, Pad, pads: {}, log: (m) => console.log(m) };
+window.__dev = { Tablet, Setup, mtpInfo, Pad, pads: {}, runs, makeCard, log: (m) => console.log(m) };
