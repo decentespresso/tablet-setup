@@ -108,3 +108,24 @@ export function variantFor(info) {
   const fw = firmwareParts(info?.firmware);
   return fw?.osLetter === "C" ? "oneui6" : "oneui8";
 }
+
+// When the software can't be read over USB (a phone service on the computer holds the interface), the
+// page used to take One UI 8, and a One UI 6 tablet got the One UI 8 keys: its screens come in another
+// order and the run went wrong (2026-12-24, R9TY403P9DJ). Remember each tablet's software, and the last
+// one read (tablets from one box share it), and guess from those. [variant, why]
+const VARIANTS = "variants";
+export function rememberVariant(serial, variant) {
+  try {
+    const m = JSON.parse(localStorage.getItem(VARIANTS) || "{}");
+    m[serial] = variant; m._last = variant;
+    localStorage.setItem(VARIANTS, JSON.stringify(m));
+  } catch {}
+}
+export function guessVariant(serial) {
+  let m = {};
+  try { m = JSON.parse(localStorage.getItem(VARIANTS) || "{}"); } catch {}
+  if (m[serial]) return [m[serial], "what this tablet had last time"];
+  if (m._last) return [m._last, "what the last tablet had"];
+  return ["oneui8", "no tablet read yet in this browser"];
+}
+export const variantName = (v) => (v === "oneui6" ? "One UI 6 (Android 14)" : "One UI 8 (Android 16)");

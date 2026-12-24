@@ -5905,6 +5905,27 @@ function variantFor(info) {
   const fw = firmwareParts(info?.firmware);
   return fw?.osLetter === "C" ? "oneui6" : "oneui8";
 }
+var VARIANTS = "variants";
+function rememberVariant(serial, variant) {
+  try {
+    const m = JSON.parse(localStorage.getItem(VARIANTS) || "{}");
+    m[serial] = variant;
+    m._last = variant;
+    localStorage.setItem(VARIANTS, JSON.stringify(m));
+  } catch {
+  }
+}
+function guessVariant(serial) {
+  let m = {};
+  try {
+    m = JSON.parse(localStorage.getItem(VARIANTS) || "{}");
+  } catch {
+  }
+  if (m[serial]) return [m[serial], "what this tablet had last time"];
+  if (m._last) return [m._last, "what the last tablet had"];
+  return ["oneui8", "no tablet read yet in this browser"];
+}
+var variantName = (v) => v === "oneui6" ? "One UI 6 (Android 14)" : "One UI 8 (Android 16)";
 
 // src/ui.js
 async function dump(t, tries = 8) {
@@ -7672,7 +7693,14 @@ async function setUp(d, card, from) {
         if (i) await sleep(3e3);
         info = await mtpInfo(pad.dev).catch(() => null);
       }
-      variant = variantFor(info);
+      let guessed = null;
+      if (info) {
+        variant = variantFor(info);
+        rememberVariant(d.serialNumber, variant);
+      } else {
+        [variant, guessed] = guessVariant(d.serialNumber);
+      }
+      card.variantGuess = guessed;
       const force = new URLSearchParams(location.search).get("oneui");
       if (force) variant = "oneui" + force;
       pad.gain = GAIN[variant];
@@ -7697,7 +7725,11 @@ async function setUp(d, card, from) {
       if (s.android === "14") {
         variant = "oneui6";
         pad.gain = GAIN.oneui6;
+      } else if (s.android === "16") {
+        variant = "oneui8";
+        pad.gain = GAIN.oneui8;
       }
+      if (s.android === "14" || s.android === "16") rememberVariant(d.serialNumber, variant);
       if (s.setUp && from === "welcome") {
         const c = await choose2("This tablet has already been set up.", [["erase", "Erase it and set it up again"], ["reapply", "Set it up again without erasing"], ["cancel", "Cancel"]]);
         if (c === "cancel") throw new Error("cancelled");
@@ -7724,6 +7756,9 @@ async function setUp(d, card, from) {
           if (v.ok) ui.ok(`known tablet and software: ${v.profile.name}`);
         } else {
           ui.log(`   couldn't read the model over USB (${mtpInfo.lastError || "no answer"}): carrying on, it's checked over adb after the setup screens`);
+          if (card.variantGuess) ui.log(`   setup screens for ${variantName(variant)}: ${card.variantGuess}`);
+          if (/claim/i.test(mtpInfo.lastError || ""))
+            ui.log("   (something on this computer holds the tablet's USB: on Linux, GNOME's phone service; switch it off with: sudo chmod -x /usr/libexec/gvfsd-mtp /usr/libexec/gvfs-mtp-volume-monitor, then log out and in)");
         }
       }
       if (variant !== "oneui8") ui.log(`   setup screens: ${variant === "oneui6" ? "One UI 6 (Android 14)" : variant}`);

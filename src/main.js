@@ -2,7 +2,7 @@ import { Pad, SAMSUNG, sleep } from "./aoa.js";
 import { Tablet, findAdbDevice } from "./adb.js";
 import { steps as clickSteps, connectAndAllow } from "./clickthrough.js";
 import { Setup, fetchDecaid } from "./setup.js";
-import { mtpInfo, judgeBeforeWizard, profileFor, PROFILES, variantFor } from "./probe.js";
+import { mtpInfo, judgeBeforeWizard, profileFor, PROFILES, variantFor, rememberVariant, guessVariant, variantName } from "./probe.js";
 import { GAIN } from "./aoa.js";
 
 // Where this page reads Decaid's latest release files. GitHub's download server doesn't let web
@@ -304,7 +304,10 @@ async function setUp(d, card, from) {
         if (i) await sleep(3000);
         info = await mtpInfo(pad.dev).catch(() => null);
       }
-      variant = variantFor(info);
+      let guessed = null;
+      if (info) { variant = variantFor(info); rememberVariant(d.serialNumber, variant); }
+      else { [variant, guessed] = guessVariant(d.serialNumber); }
+      card.variantGuess = guessed;
       const force = new URLSearchParams(location.search).get("oneui");   // testing: ?oneui=6 or 8
       if (force) variant = "oneui" + force;
       pad.gain = GAIN[variant];
@@ -328,6 +331,8 @@ async function setUp(d, card, from) {
       ui.ok(`known tablet: ${profile.name}`); known = profile;
       // An erase keeps the Android version: its setup screens after the erase are this version's.
       if (s.android === "14") { variant = "oneui6"; pad.gain = GAIN.oneui6; }
+      else if (s.android === "16") { variant = "oneui8"; pad.gain = GAIN.oneui8; }
+      if (s.android === "14" || s.android === "16") rememberVariant(d.serialNumber, variant);
       if (s.setUp && from === "welcome") {
         const c = await choose("This tablet has already been set up.", [["erase", "Erase it and set it up again"], ["reapply", "Set it up again without erasing"], ["cancel", "Cancel"]]);
         if (c === "cancel") throw new Error("cancelled");
@@ -355,6 +360,9 @@ async function setUp(d, card, from) {
           // interface, so a failed read is common and says nothing about the tablet: carry on, and
           // check the model over adb once the setup screens are done.
           ui.log(`   couldn't read the model over USB (${mtpInfo.lastError || "no answer"}): carrying on, it's checked over adb after the setup screens`);
+          if (card.variantGuess) ui.log(`   setup screens for ${variantName(variant)}: ${card.variantGuess}`);
+          if (/claim/i.test(mtpInfo.lastError || ""))
+            ui.log("   (something on this computer holds the tablet's USB: on Linux, GNOME's phone service; switch it off with: sudo chmod -x /usr/libexec/gvfsd-mtp /usr/libexec/gvfs-mtp-volume-monitor, then log out and in)");
         }
       }
       if (variant !== "oneui8") ui.log(`   setup screens: ${variant === "oneui6" ? "One UI 6 (Android 14)" : variant}`);
