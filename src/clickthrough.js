@@ -29,6 +29,17 @@ const SEARCH = [700, 375], KBD_DENY = [780, 1029], FIRST_RESULT = [1000, 330];
 // variant: "oneui8" (Android 16, measured first) or "oneui6" (Android 14, the OEM tablets).
 export function steps(p, ui, variant = "oneui8") {
   const wait = async (s, why) => { if (why) ui.log(`  waiting ${s}s ${why}`); await sleep(s * 1000); };
+  // "For your review": licence and privacy ticked, diagnostics not, whatever an earlier try left.
+  // Space on a row toggles it, so ticking the two rows unticked them on a tablet whose setup had been
+  // started before, and Agree stayed grey (2026-12-24, R9TY403P9DJ). "Agree to all" ticks every row
+  // from any mix; then untick the optional diagnostics row (nothing is sent to Samsung). Focus starts
+  // on the licence row; Tab goes licence, Details, privacy, Details, diagnostics, Details, Agree to
+  // all, Agree. Leaves the focus on the diagnostics row. (All three ticked beforehand, which only a
+  // person does, would end with only diagnostics ticked.)
+  const tickTerms = async () => {
+    await k("tab*6 space"); await wait(1);               // Agree to all: every row ticked
+    await k("shift+tab shift+tab space"); await wait(1); // diagnostics off
+  };
   // The screen goes dark after a minute without keys (the USB waits send none), and then the first
   // key only wakes it: two wake taps first, so the step's first key isn't lost (2026-12-19).
   // Then past the "Swipe to open" lock screen (and Home, in case the swipe opened the app list).
@@ -165,9 +176,8 @@ export function steps(p, ui, variant = "oneui8") {
       await k("tab tab enter"); await wait(12, "for the terms page");     // language box, Start
     }],
     ["terms", "For your review: licence and privacy ticked, Agree", async () => {
-      // the licence row has the focus; each row is row + its arrow, so Tab Tab to the next row
-      await k("space tab tab space"); await wait(1);
-      await k("tab*5 enter"); await wait(20, "for Easy setup");
+      await tickTerms();
+      await k("tab tab tab enter"); await wait(20, "for Easy setup");    // diagnostics row > Agree
     }],
     ["easy_setup", "Easy setup with another device: Set up manually", async () => {
       await k("tab*3 enter"); await wait(20, "for the Wi-Fi list");
@@ -285,8 +295,7 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
       await k("tab tab enter"); await wait(12, "for the terms page");
     }],
     ["terms", "For your review: tick licence and privacy, Agree", async () => {
-      // Focus starts on the licence row; Tab goes row, Details, row... (unticked after an erase)
-      await k("space tab tab space"); await wait(1);
+      await tickTerms();
       await br(); await wait(20, "for Easy setup");
     }],
     ["easy_setup", "Easy setup with another device: Set up manually", async () => {

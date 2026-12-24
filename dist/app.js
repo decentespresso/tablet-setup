@@ -338,7 +338,7 @@ var Pad = class {
   }
 };
 
-// node_modules/@yume-chan/async/esm/promise-resolver.js
+// ../ts2/node_modules/@yume-chan/async/esm/promise-resolver.js
 var PromiseResolver = class {
   #promise;
   get promise() {
@@ -366,7 +366,7 @@ var PromiseResolver = class {
   };
 };
 
-// node_modules/@yume-chan/async/esm/async-operation-manager.js
+// ../ts2/node_modules/@yume-chan/async/esm/async-operation-manager.js
 var AsyncOperationManager = class {
   nextId;
   pendingResolvers = /* @__PURE__ */ new Map();
@@ -405,19 +405,19 @@ var AsyncOperationManager = class {
   }
 };
 
-// node_modules/@yume-chan/async/esm/delay.js
+// ../ts2/node_modules/@yume-chan/async/esm/delay.js
 function delay(time) {
   return new Promise((resolve) => {
     globalThis.setTimeout(() => resolve(), time);
   });
 }
 
-// node_modules/@yume-chan/async/esm/maybe-promise.js
+// ../ts2/node_modules/@yume-chan/async/esm/maybe-promise.js
 function isPromiseLike(value) {
   return typeof value === "object" && value !== null && "then" in value;
 }
 
-// node_modules/@yume-chan/struct/esm/bipedal.js
+// ../ts2/node_modules/@yume-chan/struct/esm/bipedal.js
 function advance(iterator, next) {
   while (true) {
     const { done, value } = iterator.next(next);
@@ -453,7 +453,7 @@ function bipedal(fn, bindThis) {
   }
 }
 
-// node_modules/@yume-chan/struct/esm/field/serialize.js
+// ../ts2/node_modules/@yume-chan/struct/esm/field/serialize.js
 function defaultFieldSerializer(serializer) {
   return (source, context) => {
     if ("buffer" in context) {
@@ -483,7 +483,7 @@ function byobFieldSerializer(size, serializer) {
   };
 }
 
-// node_modules/@yume-chan/struct/esm/field/factory.js
+// ../ts2/node_modules/@yume-chan/struct/esm/field/factory.js
 // @__NO_SIDE_EFFECTS__
 function _field(size, type, serialize, deserialize, options) {
   const field2 = {
@@ -500,7 +500,7 @@ function _field(size, type, serialize, deserialize, options) {
 }
 var field = _field;
 
-// node_modules/@yume-chan/struct/esm/buffer.js
+// ../ts2/node_modules/@yume-chan/struct/esm/buffer.js
 var EmptyUint8Array = new Uint8Array(0);
 function copyMaybeDifferentLength(dest, source, index, length) {
   if (source.length < length) {
@@ -646,7 +646,7 @@ function buffer(lengthOrField, converter) {
   return field(0, "default", (source) => source, deserialize, { init });
 }
 
-// node_modules/@yume-chan/struct/esm/readable.js
+// ../ts2/node_modules/@yume-chan/struct/esm/readable.js
 var ExactReadableEndedError = class extends Error {
   constructor() {
     super("ExactReadable ended");
@@ -672,7 +672,7 @@ var Uint8ArrayExactReadable = class {
   }
 };
 
-// node_modules/@yume-chan/struct/esm/struct.js
+// ../ts2/node_modules/@yume-chan/struct/esm/struct.js
 var StructDeserializeError = class extends Error {
   constructor(message) {
     super(message);
@@ -803,7 +803,7 @@ function struct(fields, options) {
   };
 }
 
-// node_modules/@yume-chan/struct/esm/extend.js
+// ../ts2/node_modules/@yume-chan/struct/esm/extend.js
 // @__NO_SIDE_EFFECTS__
 function extend(base, fields, options) {
   return struct(Object.assign({}, base.fields, fields), {
@@ -813,7 +813,7 @@ function extend(base, fields, options) {
   });
 }
 
-// node_modules/@yume-chan/no-data-view/esm/int32.js
+// ../ts2/node_modules/@yume-chan/no-data-view/esm/int32.js
 // @__NO_SIDE_EFFECTS__
 function getInt32(buffer2, offset, littleEndian) {
   return littleEndian ? buffer2[offset] | buffer2[offset + 1] << 8 | buffer2[offset + 2] << 16 | buffer2[offset + 3] << 24 : buffer2[offset] << 24 | buffer2[offset + 1] << 16 | buffer2[offset + 2] << 8 | buffer2[offset + 3];
@@ -832,7 +832,7 @@ function setInt32(buffer2, offset, value, littleEndian) {
   }
 }
 
-// node_modules/@yume-chan/no-data-view/esm/int64.js
+// ../ts2/node_modules/@yume-chan/no-data-view/esm/int64.js
 function setInt64LittleEndian(buffer2, offset, value) {
   buffer2[offset] = Number(value & 0xffn);
   buffer2[offset + 1] = Number(value >> 8n & 0xffn);
@@ -854,7 +854,7 @@ function setInt64BigEndian(buffer2, offset, value) {
   buffer2[offset + 7] = Number(value & 0xffn);
 }
 
-// node_modules/@yume-chan/no-data-view/esm/uint32.js
+// ../ts2/node_modules/@yume-chan/no-data-view/esm/uint32.js
 // @__NO_SIDE_EFFECTS__
 function getUint32LittleEndian(buffer2, offset) {
   return (buffer2[offset] | buffer2[offset + 1] << 8 | buffer2[offset + 2] << 16 | buffer2[offset + 3] << 24) >>> 0;
@@ -883,7 +883,7 @@ function setUint32(buffer2, offset, value, littleEndian) {
   }
 }
 
-// node_modules/@yume-chan/no-data-view/esm/uint64.js
+// ../ts2/node_modules/@yume-chan/no-data-view/esm/uint64.js
 function getUint64BigEndian(buffer2, offset) {
   return BigInt(buffer2[offset]) << 56n | BigInt(buffer2[offset + 1]) << 48n | BigInt(buffer2[offset + 2]) << 40n | BigInt(buffer2[offset + 3]) << 32n | BigInt(buffer2[offset + 4]) << 24n | BigInt(buffer2[offset + 5]) << 16n | BigInt(buffer2[offset + 6]) << 8n | BigInt(buffer2[offset + 7]);
 }
@@ -912,7 +912,7 @@ function setUint64(buffer2, offset, value, littleEndian) {
   }
 }
 
-// node_modules/@yume-chan/struct/esm/number.js
+// ../ts2/node_modules/@yume-chan/struct/esm/number.js
 // @__NO_SIDE_EFFECTS__
 function number(size, serialize, deserialize) {
   const fn = (() => fn);
@@ -944,7 +944,7 @@ var u64 = /* @__PURE__ */ number(8, (value, { buffer: buffer2, index, littleEndi
   return getUint64(data, 0, littleEndian);
 });
 
-// node_modules/@yume-chan/struct/esm/utils.js
+// ../ts2/node_modules/@yume-chan/struct/esm/utils.js
 var { TextEncoder, TextDecoder } = globalThis;
 var SharedEncoder = /* @__PURE__ */ new TextEncoder();
 var SharedDecoder = /* @__PURE__ */ new TextDecoder();
@@ -957,7 +957,7 @@ function decodeUtf8(buffer2) {
   return SharedDecoder.decode(buffer2);
 }
 
-// node_modules/@yume-chan/struct/esm/string.js
+// ../ts2/node_modules/@yume-chan/struct/esm/string.js
 var string = (/* @__NO_SIDE_EFFECTS__ */ (lengthOrField) => {
   const field2 = buffer(lengthOrField, {
     convert: decodeUtf8,
@@ -967,7 +967,7 @@ var string = (/* @__NO_SIDE_EFFECTS__ */ (lengthOrField) => {
   return field2;
 });
 
-// node_modules/@yume-chan/stream-extra/esm/stream.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/stream.js
 var { AbortController } = globalThis;
 var ReadableStream = /* @__PURE__ */ (() => {
   const { ReadableStream: ReadableStream2 } = globalThis;
@@ -1014,7 +1014,7 @@ var ReadableStream = /* @__PURE__ */ (() => {
 })();
 var { WritableStream, TransformStream } = globalThis;
 
-// node_modules/@yume-chan/stream-extra/esm/task-queue.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/task-queue.js
 var TaskQueue = class {
   #ready;
   #disposed = false;
@@ -1063,7 +1063,7 @@ var TaskQueue = class {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/push-readable.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/push-readable.js
 var PushReadableStream = class extends ReadableStream {
   /**
    * Create a new `PushReadableStream` from a source.
@@ -1247,7 +1247,7 @@ var PushReadableStream = class extends ReadableStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/try-close.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/try-close.js
 function tryClose(value) {
   try {
     const result = value.close();
@@ -1268,7 +1268,7 @@ async function tryCancel(stream) {
   }
 }
 
-// node_modules/@yume-chan/stream-extra/esm/buffered.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/buffered.js
 var BufferedReadableStream = class {
   #buffered;
   // PERF: `subarray` is slow
@@ -1410,7 +1410,7 @@ var BufferedReadableStream = class {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/buffered-transform.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/buffered-transform.js
 var BufferedTransformStream = class {
   #readable;
   get readable() {
@@ -1460,7 +1460,7 @@ var BufferedTransformStream = class {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/concat.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/concat.js
 var ConcatStringStream = class {
   // PERF: rope (concat strings) is faster than `[].join('')`
   #result = "";
@@ -1566,7 +1566,7 @@ var ConcatBufferStream = class {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/consumable/readable.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/consumable/readable.js
 var ConsumableReadableStream = class _ConsumableReadableStream extends ReadableStream {
   static async enqueue(controller, chunk) {
     const output = new Consumable(chunk);
@@ -1612,7 +1612,7 @@ var ConsumableReadableStream = class _ConsumableReadableStream extends ReadableS
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/consumable/wrap-byte-readable.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/consumable/wrap-byte-readable.js
 var ConsumableWrapByteReadableStream = class extends ReadableStream {
   constructor(stream, chunkSize, min) {
     const reader = stream.getReader({ mode: "byob" });
@@ -1634,7 +1634,7 @@ var ConsumableWrapByteReadableStream = class extends ReadableStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/consumable/wrap-writable.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/consumable/wrap-writable.js
 var ConsumableWrapWritableStream = class extends WritableStream {
   constructor(stream) {
     const writer = stream.getWriter();
@@ -1652,7 +1652,7 @@ var ConsumableWrapWritableStream = class extends WritableStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/consumable/writable.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/consumable/writable.js
 var ConsumableWritableStream = class extends WritableStream {
   static async write(writer, value) {
     const consumable = new Consumable(value);
@@ -1689,7 +1689,7 @@ var ConsumableWritableStream = class extends WritableStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/task.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/task.js
 var { console: console2 } = globalThis;
 var createTask = /* @__PURE__ */ (() => console2?.createTask?.bind(console2) ?? (() => ({
   run(callback) {
@@ -1697,7 +1697,7 @@ var createTask = /* @__PURE__ */ (() => console2?.createTask?.bind(console2) ?? 
   }
 })))();
 
-// node_modules/@yume-chan/stream-extra/esm/consumable.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/consumable.js
 var Consumable = class {
   static WritableStream = ConsumableWritableStream;
   static WrapWritableStream = ConsumableWrapWritableStream;
@@ -1741,7 +1741,7 @@ var Consumable = class {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/maybe-consumable/index.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/maybe-consumable/index.js
 var maybe_consumable_exports = {};
 __export(maybe_consumable_exports, {
   WrapWritableStream: () => MaybeConsumableWrapWritableStream,
@@ -1750,7 +1750,7 @@ __export(maybe_consumable_exports, {
   tryConsume: () => tryConsume
 });
 
-// node_modules/@yume-chan/stream-extra/esm/maybe-consumable/utils.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/maybe-consumable/utils.js
 function getValue(value) {
   return value instanceof Consumable ? value.value : value;
 }
@@ -1762,7 +1762,7 @@ function tryConsume(value, callback) {
   }
 }
 
-// node_modules/@yume-chan/stream-extra/esm/maybe-consumable/wrap-writable.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/maybe-consumable/wrap-writable.js
 var MaybeConsumableWrapWritableStream = class extends WritableStream {
   constructor(stream) {
     const writer = stream.getWriter();
@@ -1780,7 +1780,7 @@ var MaybeConsumableWrapWritableStream = class extends WritableStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/maybe-consumable/writable.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/maybe-consumable/writable.js
 var MaybeConsumableWritableStream = class extends WritableStream {
   constructor(sink, strategy) {
     let wrappedStrategy;
@@ -1812,7 +1812,7 @@ var MaybeConsumableWritableStream = class extends WritableStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/distribution.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/distribution.js
 var BufferCombiner = class {
   #capacity;
   #buffer;
@@ -1908,7 +1908,7 @@ var DistributionStream = class extends TransformStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/wrap-readable.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/wrap-readable.js
 function getWrappedReadableStream(wrapper, controller) {
   if ("start" in wrapper) {
     return wrapper.start(controller);
@@ -1954,7 +1954,7 @@ var WrapReadableStream = class extends ReadableStream {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/duplex.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/duplex.js
 var NOOP = () => {
 };
 var DuplexStreamFactory = class {
@@ -2025,12 +2025,12 @@ var DuplexStreamFactory = class {
   }
 };
 
-// node_modules/@yume-chan/stream-extra/esm/encoding.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/encoding.js
 var Global = globalThis;
 var TextDecoderStream = Global.TextDecoderStream;
 var TextEncoderStream = Global.TextEncoderStream;
 
-// node_modules/@yume-chan/stream-extra/esm/pipe-from.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/pipe-from.js
 function pipeFrom(writable, pair) {
   const writer = pair.writable.getWriter();
   const pipe = pair.readable.pipeTo(writable);
@@ -2045,7 +2045,7 @@ function pipeFrom(writable, pair) {
   });
 }
 
-// node_modules/@yume-chan/stream-extra/esm/struct-deserialize.js
+// ../ts2/node_modules/@yume-chan/stream-extra/esm/struct-deserialize.js
 var StructDeserializeStream = class extends BufferedTransformStream {
   constructor(struct2) {
     super((stream) => {
@@ -2054,7 +2054,7 @@ var StructDeserializeStream = class extends BufferedTransformStream {
   }
 };
 
-// node_modules/@yume-chan/event/esm/disposable.js
+// ../ts2/node_modules/@yume-chan/event/esm/disposable.js
 var AutoDisposable = class {
   #disposables = [];
   constructor() {
@@ -2072,7 +2072,7 @@ var AutoDisposable = class {
   }
 };
 
-// node_modules/@yume-chan/event/esm/event-emitter.js
+// ../ts2/node_modules/@yume-chan/event/esm/event-emitter.js
 var EventEmitter = class {
   listeners = [];
   constructor() {
@@ -2107,7 +2107,7 @@ var EventEmitter = class {
   }
 };
 
-// node_modules/@yume-chan/event/esm/sticky-event-emitter.js
+// ../ts2/node_modules/@yume-chan/event/esm/sticky-event-emitter.js
 var Undefined = /* @__PURE__ */ Symbol("undefined");
 var StickyEventEmitter = class extends EventEmitter {
   #value = Undefined;
@@ -2123,7 +2123,7 @@ var StickyEventEmitter = class extends EventEmitter {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/base.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/base.js
 var AdbServiceBase = class extends AutoDisposable {
   #adb;
   get adb() {
@@ -2135,7 +2135,7 @@ var AdbServiceBase = class extends AutoDisposable {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/framebuffer.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/framebuffer.js
 var Version = struct({ version: u32 }, { littleEndian: true });
 var AdbFrameBufferV1 = struct({
   bpp: u32,
@@ -2205,7 +2205,7 @@ async function framebuffer(adb) {
   }
 }
 
-// node_modules/@yume-chan/adb/esm/commands/power.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/power.js
 var AdbPower = class extends AdbServiceBase {
   reboot(mode = "") {
     return this.adb.createSocketAndWait(`reboot:${mode}`);
@@ -2251,7 +2251,7 @@ var AdbPower = class extends AdbServiceBase {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/utils/array-buffer.js
+// ../ts2/node_modules/@yume-chan/adb/esm/utils/array-buffer.js
 function toLocalUint8Array(value) {
   if (value.buffer instanceof ArrayBuffer) {
     return value;
@@ -2261,7 +2261,7 @@ function toLocalUint8Array(value) {
   return copy;
 }
 
-// node_modules/@yume-chan/adb/esm/utils/auto-reset-event.js
+// ../ts2/node_modules/@yume-chan/adb/esm/utils/auto-reset-event.js
 var AutoResetEvent = class {
   #set;
   #queue = [];
@@ -2294,7 +2294,7 @@ var AutoResetEvent = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/utils/base64.js
+// ../ts2/node_modules/@yume-chan/adb/esm/utils/base64.js
 var [charToIndex, indexToChar, paddingChar] = /* @__PURE__ */ (() => {
   const charToIndex2 = [];
   const indexToChar2 = [];
@@ -2429,7 +2429,7 @@ function encodeBackward(input, output, paddingLength) {
   }
 }
 
-// node_modules/@yume-chan/adb/esm/utils/hex.js
+// ../ts2/node_modules/@yume-chan/adb/esm/utils/hex.js
 function hexCharToNumber(char) {
   if (char < 48) {
     throw new TypeError(`Invalid hex char ${char}`);
@@ -2459,14 +2459,14 @@ function hexToNumber(data) {
   return result;
 }
 
-// node_modules/@yume-chan/adb/esm/utils/no-op.js
+// ../ts2/node_modules/@yume-chan/adb/esm/utils/no-op.js
 var NOOP2 = /* @__NO_SIDE_EFFECTS__ */ () => {
 };
 function unreachable(...args) {
   throw new Error("Unreachable. Arguments:\n" + args.join("\n"));
 }
 
-// node_modules/@yume-chan/adb/esm/utils/sequence-equal.js
+// ../ts2/node_modules/@yume-chan/adb/esm/utils/sequence-equal.js
 function sequenceEqual(a, b) {
   if (a.length !== b.length) {
     return false;
@@ -2479,7 +2479,7 @@ function sequenceEqual(a, b) {
   return true;
 }
 
-// node_modules/@yume-chan/adb/esm/commands/reverse.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/reverse.js
 var AdbReverseStringResponse = struct({
   length: string(4),
   content: string({
@@ -2601,7 +2601,7 @@ var AdbReverseService = class extends AdbServiceBase {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/none/process.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/subprocess/none/process.js
 var AdbNoneProtocolProcessImpl = class {
   #socket;
   get stdin() {
@@ -2633,7 +2633,7 @@ var AdbNoneProtocolProcessImpl = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/none/pty.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/subprocess/none/pty.js
 var AdbNoneProtocolPtyProcess = class {
   #socket;
   #writer;
@@ -2662,7 +2662,7 @@ var AdbNoneProtocolPtyProcess = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/utils.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/subprocess/utils.js
 function escapeArg(s) {
   let result = "";
   result += `'`;
@@ -2717,7 +2717,7 @@ function splitCommand(command) {
   return result;
 }
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/none/spawner.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/subprocess/none/spawner.js
 var AdbNoneProtocolSpawner = class {
   #spawn;
   constructor(spawn) {
@@ -2740,7 +2740,7 @@ var AdbNoneProtocolSpawner = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/none/service.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/subprocess/none/service.js
 var AdbNoneProtocolSubprocessService = class extends AdbNoneProtocolSpawner {
   #adb;
   get adb() {
@@ -2770,7 +2770,7 @@ var AdbNoneProtocolSubprocessService = class extends AdbNoneProtocolSpawner {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/features.js
+// ../ts2/node_modules/@yume-chan/adb/esm/features.js
 var AdbFeature = {
   ShellV2: "shell_v2",
   Cmd: "cmd",
@@ -2783,7 +2783,7 @@ var AdbFeature = {
   DelayedAck: "delayed_ack"
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/shell/shared.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/subprocess/shell/shared.js
 var AdbShellProtocolId = {
   Stdin: 0,
   Stdout: 1,
@@ -2797,7 +2797,7 @@ var AdbShellProtocolPacket = struct({
   data: buffer(u32)
 }, { littleEndian: true });
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/shell/process.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/subprocess/shell/process.js
 var AdbShellProtocolProcessImpl = class {
   #socket;
   #writer;
@@ -2882,7 +2882,7 @@ var AdbShellProtocolProcessImpl = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/shell/pty.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/subprocess/shell/pty.js
 var AdbShellProtocolPtyProcess = class {
   #socket;
   #writer;
@@ -2950,7 +2950,7 @@ var AdbShellProtocolPtyProcess = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/shell/spawner.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/subprocess/shell/spawner.js
 var AdbShellProtocolSpawner = class {
   #spawn;
   constructor(spawn) {
@@ -2983,7 +2983,7 @@ var AdbShellProtocolSpawner = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/shell/service.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/subprocess/shell/service.js
 var AdbShellProtocolSubprocessService = class extends AdbShellProtocolSpawner {
   #adb;
   get adb() {
@@ -3020,7 +3020,7 @@ var AdbShellProtocolSubprocessService = class extends AdbShellProtocolSpawner {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/subprocess/service.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/subprocess/service.js
 var AdbSubprocessService = class {
   #adb;
   get adb() {
@@ -3043,7 +3043,7 @@ var AdbSubprocessService = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/sync/response.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/sync/response.js
 function encodeAsciiUnchecked(value) {
   const result = new Uint8Array(value.length);
   for (let i = 0; i < value.length; i += 1) {
@@ -3112,7 +3112,7 @@ async function* adbSyncReadResponses(stream, id, type) {
   }
 }
 
-// node_modules/@yume-chan/adb/esm/commands/sync/request.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/sync/request.js
 var AdbSyncRequestId = {
   List: adbSyncEncodeId("LIST"),
   ListV2: adbSyncEncodeId("LIS2"),
@@ -3141,7 +3141,7 @@ async function adbSyncWriteRequest(writable, id, value) {
   await writable.write(value);
 }
 
-// node_modules/@yume-chan/adb/esm/commands/sync/stat.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/sync/stat.js
 var LinuxFileType = {
   Directory: 4,
   File: 8,
@@ -3256,7 +3256,7 @@ async function adbSyncStat(socket, path) {
   }
 }
 
-// node_modules/@yume-chan/adb/esm/commands/sync/list.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/sync/list.js
 var AdbSyncEntryResponse = extend(AdbSyncLstatResponse, {
   name: string(u32)
 });
@@ -3309,7 +3309,7 @@ async function* adbSyncOpenDir(socket, path, v2) {
   }
 }
 
-// node_modules/@yume-chan/adb/esm/commands/sync/pull.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/sync/pull.js
 var AdbSyncDataResponse = struct({ data: buffer(u32) }, { littleEndian: true });
 async function* adbSyncPullGenerator(socket, path) {
   const locked = await socket.lock();
@@ -3336,7 +3336,7 @@ function adbSyncPull(socket, path) {
   return ReadableStream.from(adbSyncPullGenerator(socket, path));
 }
 
-// node_modules/@yume-chan/adb/esm/commands/sync/push.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/sync/push.js
 var ADB_SYNC_MAX_PACKET_SIZE = 64 * 1024;
 var AdbSyncOkResponse = struct({ unused: u32 }, { littleEndian: true });
 async function pipeFileData(locked, file, packetSize, mtime) {
@@ -3408,7 +3408,7 @@ function adbSyncPush(options) {
   return adbSyncPushV1(options);
 }
 
-// node_modules/@yume-chan/adb/esm/commands/sync/socket.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/sync/socket.js
 var AdbSyncSocketLocked = class {
   #writer;
   #readable;
@@ -3478,7 +3478,7 @@ var AdbSyncSocket = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/sync/sync.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/sync/sync.js
 function dirname(path) {
   const end = path.lastIndexOf("/");
   if (end === -1) {
@@ -3599,7 +3599,7 @@ var AdbSync = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/commands/tcpip.js
+// ../ts2/node_modules/@yume-chan/adb/esm/commands/tcpip.js
 function parsePort(value) {
   if (!value || value === "0") {
     return void 0;
@@ -3637,7 +3637,7 @@ var AdbTcpIpService = class extends AdbServiceBase {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/adb.js
+// ../ts2/node_modules/@yume-chan/adb/esm/adb.js
 var Adb = class {
   #transport;
   get transport() {
@@ -3718,7 +3718,7 @@ var Adb = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/banner.js
+// ../ts2/node_modules/@yume-chan/adb/esm/banner.js
 var AdbBannerKey = {
   Product: "ro.product.name",
   Model: "ro.product.model",
@@ -3793,7 +3793,7 @@ var AdbBanner = class _AdbBanner {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/daemon/crypto.js
+// ../ts2/node_modules/@yume-chan/adb/esm/daemon/crypto.js
 function getBigUint(array, byteOffset, length) {
   let result = 0n;
   for (let j = 0; j < length % 8; j += 1) {
@@ -3981,7 +3981,7 @@ function rsaSign(privateKey, data) {
   return padded;
 }
 
-// node_modules/@yume-chan/adb/esm/daemon/packet.js
+// ../ts2/node_modules/@yume-chan/adb/esm/daemon/packet.js
 var AdbCommand = {
   Auth: 1213486401,
   // 'AUTH'
@@ -4029,7 +4029,7 @@ var AdbPacketSerializeStream = class extends TransformStream {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/daemon/auth.js
+// ../ts2/node_modules/@yume-chan/adb/esm/daemon/auth.js
 var AdbAuthType = {
   Token: 1,
   Signature: 2,
@@ -4121,7 +4121,7 @@ var AdbAuthenticationProcessor = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/daemon/socket.js
+// ../ts2/node_modules/@yume-chan/adb/esm/daemon/socket.js
 var AdbDaemonSocketController = class {
   #dispatcher;
   localId;
@@ -4251,7 +4251,7 @@ var AdbDaemonSocket = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/daemon/dispatcher.js
+// ../ts2/node_modules/@yume-chan/adb/esm/daemon/dispatcher.js
 var AdbPacketDispatcher = class {
   // ADB socket id starts from 1
   // (0 means open failed)
@@ -4480,7 +4480,7 @@ var AdbPacketDispatcher = class {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/daemon/transport.js
+// ../ts2/node_modules/@yume-chan/adb/esm/daemon/transport.js
 var ADB_DAEMON_VERSION_OMIT_CHECKSUM = 16777217;
 var ADB_DAEMON_DEFAULT_FEATURES = /* @__PURE__ */ (() => [
   AdbFeature.ShellV2,
@@ -4661,7 +4661,7 @@ var AdbDaemonTransport = class _AdbDaemonTransport {
   }
 };
 
-// node_modules/@yume-chan/adb/esm/server/observer.js
+// ../ts2/node_modules/@yume-chan/adb/esm/server/observer.js
 function unorderedRemove(array, index) {
   if (index < 0 || index >= array.length) {
     return;
@@ -4670,7 +4670,7 @@ function unorderedRemove(array, index) {
   array.length -= 1;
 }
 
-// node_modules/@yume-chan/adb-daemon-webusb/esm/error.js
+// ../ts2/node_modules/@yume-chan/adb-daemon-webusb/esm/error.js
 var DeviceBusyError = class extends Error {
   constructor(cause) {
     super("The device is already in used by another program", {
@@ -4679,7 +4679,7 @@ var DeviceBusyError = class extends Error {
   }
 };
 
-// node_modules/@yume-chan/adb-daemon-webusb/esm/utils.js
+// ../ts2/node_modules/@yume-chan/adb-daemon-webusb/esm/utils.js
 function isErrorName(e, name) {
   return typeof e === "object" && e !== null && "name" in e && e.name === name;
 }
@@ -4770,7 +4770,7 @@ function matchFilters(device, filters, exclusionFilters) {
   return false;
 }
 
-// node_modules/@yume-chan/adb-daemon-webusb/esm/device.js
+// ../ts2/node_modules/@yume-chan/adb-daemon-webusb/esm/device.js
 var AdbDefaultInterfaceFilter = {
   classCode: 255,
   subclassCode: 66,
@@ -4955,7 +4955,7 @@ var AdbDaemonWebUsbDevice = class _AdbDaemonWebUsbDevice {
   }
 };
 
-// node_modules/@yume-chan/adb-daemon-webusb/esm/observer.js
+// ../ts2/node_modules/@yume-chan/adb-daemon-webusb/esm/observer.js
 var AdbDaemonWebUsbDeviceObserver = class _AdbDaemonWebUsbDeviceObserver {
   static async create(usb, options = {}) {
     const devices = await usb.getDevices();
@@ -5021,7 +5021,7 @@ var AdbDaemonWebUsbDeviceObserver = class _AdbDaemonWebUsbDeviceObserver {
   }
 };
 
-// node_modules/@yume-chan/adb-daemon-webusb/esm/manager.js
+// ../ts2/node_modules/@yume-chan/adb-daemon-webusb/esm/manager.js
 var AdbDaemonWebUsbDeviceManager = class _AdbDaemonWebUsbDeviceManager {
   /**
    * Gets the instance of {@link AdbDaemonWebUsbDeviceManager} using browser WebUSB implementation.
@@ -5080,7 +5080,7 @@ var AdbDaemonWebUsbDeviceManager = class _AdbDaemonWebUsbDeviceManager {
   }
 };
 
-// node_modules/@yume-chan/adb-credential-web/esm/index.js
+// ../ts2/node_modules/@yume-chan/adb-credential-web/esm/index.js
 function openDatabase() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("Tango", 1);
@@ -5312,6 +5312,12 @@ function steps(p, ui, variant = "oneui8") {
     if (why) ui.log(`  waiting ${s}s ${why}`);
     await sleep(s * 1e3);
   };
+  const tickTerms2 = async () => {
+    await k("tab*6 space");
+    await wait(1);
+    await k("shift+tab shift+tab space");
+    await wait(1);
+  };
   const wakeUp = async () => {
     await p.do(() => p.wake());
     await sleep(800);
@@ -5432,9 +5438,8 @@ function steps(p, ui, variant = "oneui8") {
       await wait(12, "for the terms page");
     }],
     ["terms", "For your review: licence and privacy ticked, Agree", async () => {
-      await k("space tab tab space");
-      await wait(1);
-      await k("tab*5 enter");
+      await tickTerms2();
+      await k("tab tab tab enter");
       await wait(20, "for Easy setup");
     }],
     ["easy_setup", "Easy setup with another device: Set up manually", async () => {
@@ -5586,8 +5591,7 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
       await wait(12, "for the terms page");
     }],
     ["terms", "For your review: tick licence and privacy, Agree", async () => {
-      await k("space tab tab space");
-      await wait(1);
+      await tickTerms();
       await br();
       await wait(20, "for Easy setup");
     }],
