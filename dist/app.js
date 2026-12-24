@@ -5424,13 +5424,13 @@ function steps(p, ui, variant = "oneui8") {
       await k("tab enter");
       await wait(2);
       for (let i = 0; i < 5; i++) {
-        await k("up*40");
-        if (await k("down*23") <= SLOW) break;
+        await k("down*150");
+        if (await k("up*74") <= SLOW) break;
         ui.log("   walking the language list again");
       }
       await k("enter");
       await wait(1);
-      await k("up*40 shift+tab enter");
+      await k("down*150 tab enter");
       await wait(4);
       await p.click([960, 120]);
       await wait(1);
