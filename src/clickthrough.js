@@ -146,8 +146,8 @@ export function steps(p, ui, variant = "oneui8") {
   };
   const list = [
     ["welcome", "First page: language English (United States), then Start", async () => {
-      // Tab = the language box, Enter opens the list (at the language in use); English (United
-      // States) counted from the bottom (below); Enter picks it; from Cancel, Tab is OK.
+      // Tab = the language box, Enter opens the list; Up x40 = top of the list; English (United
+      // States) is 23 rows down; Enter picks it; from the top row Shift+Tab wraps round to OK.
       // After an erase the tablet has slow spells for ten minutes or so (every key ~1 s, so keys
       // repeat), with quick gaps of 30-90 s between them: a spell starting halfway through the
       // language list picked the wrong language. Start only once it has stayed quick for a minute.
@@ -161,20 +161,15 @@ export function steps(p, ui, variant = "oneui8") {
       // (once the focus was left on Accessibility and every later key landed one place off).
       await p.click([960, 120]); await wait(1);
       await k("tab enter"); await wait(2);
-      // Counted from the bottom of the list: its top changes. The factory list has suggested languages
-      // at the top (English (United States) 23 rows down); once another language has been picked they
-      // are gone (17 rows down), and a run that started from a later page had turned a tablet French
-      // (2026-12-24, R9TY403P9DJ). The bottom stays: Down x150 leaves the list for Cancel, and English
-      // (United States) is 74 rows up from there (measured on the camera from French (Canada)).
-      // A repeated Up picks the wrong language: walk it again until every Up went through quickly.
-      // (A repeated Down does no harm: it stops at Cancel.)
+      // A repeated Down picks the wrong language: walk the list again from the top until every Down
+      // went through quickly. (A repeated Up does no harm: the list stops at its top.)
       for (let i = 0; i < 5; i++) {
-        await k("down*150");
-        if (await k("up*74") <= SLOW) break;
+        await k("up*40");
+        if (await k("down*23") <= SLOW) break;
         ui.log("   walking the language list again");
       }
       await k("enter"); await wait(1);
-      await k("down*150 tab enter"); await wait(4);        // Cancel, Tab: OK
+      await k("up*40 shift+tab enter"); await wait(4);
       // the list closes with the focus back on the language box: clear it, so Tab Tab is Start
       // (not Accessibility, where two runs ended up)
       await p.click([960, 120]); await wait(1);
@@ -290,12 +285,17 @@ function oneUi6(p, ui, { wait, wakeUp, k, SLOW }) {
       await p.click([960, 120]); await wait(1);
       await k("tab enter"); await wait(2);
       for (let i = 0; i < 5; i++) {
-        await k("up*40");
-        if (await k("down*21") <= SLOW) break;   // from the factory list (Chinese, Hong Kong at the top)
+        // Counted from the bottom: the top changes. The factory list starts with suggested languages
+        // (English (United States) 21 rows down); once another language was picked they are gone, and a
+        // tablet stayed French (2026-12-24, R9TY403P9DJ, One UI 6.1). The bottom stays: Down x150 leaves
+        // the list on Cancel, and English (United States) is 74 rows up (measured on the camera, then a
+        // run from French came out English). A repeated Down does no harm: it stops at Cancel.
+        await k("down*150");
+        if (await k("up*74") <= SLOW) break;
         ui.log("   walking the language list again");
       }
       await k("enter"); await wait(1);
-      await k("up*40 shift+tab enter"); await wait(4);
+      await k("down*150 tab enter"); await wait(4);        // Cancel, Tab: OK
       await p.click([960, 120]); await wait(1);
       await k("tab tab enter"); await wait(12, "for the terms page");
     }],
